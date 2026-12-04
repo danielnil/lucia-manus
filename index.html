@@ -492,12 +492,12 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-04g';
+const APP_VERSION = '2026-12-04h';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl'},audio:{},musicOpt:{start:0}};
 
 let text = ORIGINAL, S = null;
 let cfg = JSON.parse(JSON.stringify(DEFCFG));
-let pos = {i:0, black:false, music:false, pg:0}, seq = 0;
+let pos = {i:0, black:false, music:false, pg:0, h:{}, ms:-1, mo:0, mt:0}, seq = 0;
 let ctrl = store.get('ctrl')==='1', role = store.get('role')||'';
 let db = null, room = null, assets = null, stateRef = null, scriptRef = null, cfgRef = null, canWrite = true, live = false;
 let following = true, lastAuto = 0, gotRemote = false;
@@ -589,15 +589,40 @@ function ping(times=1,key){
 const MEL=[[659,1],[659,1],[880,2],[784,1],[740,1],[784,2],[659,1],[587,1],[523,2],[587,1],[659,1],[587,3]];
 function startSynth(){stopSynth();const a=ctx();if(!a)return;bus=a.createGain();bus.connect(a.destination);const B=bus;let t=a.currentTime+.05;const beat=.42;const loop=()=>{for(const[f,b]of MEL){tone(f,t,b*beat*1.6,.16,'triangle',B);t+=b*beat}};loop();synth=setInterval(()=>{if(t-a.currentTime<4)loop()},1000)}
 function stopSynth(){if(synth){clearInterval(synth);synth=null}if(bus){try{bus.disconnect()}catch(e){}bus=null}}
-function music(on,key){
+function music(on,key,at){
   if(on&&playing)return;
   playing=false;stopSynth();if(media.music)media.music.pause();
   if(!on||!canPlay('music'))return;
   if(key&&!claim(key))return;
-  playing=true;const st=Math.max(0,+cfg.musicOpt?.start||0);
-  if(media.music){try{media.music.currentTime=st}catch(e){}media.music.play().catch(()=>{})}
+  playing=true;
+  const el=media.music;
+  if(el){const t=at==null?songStart():Math.max(0,+at||0);
+    const seek=()=>{try{el.currentTime=(isFinite(el.duration)&&t>=el.duration-.5)?songStart():t}catch(e){}};
+    if(el.readyState>=1)seek();else el.addEventListener('loadedmetadata',seek,{once:true});
+    el.play().catch(()=>{})}
   else startSynth();
 }
+/* ---- where in the song the music continues ----
+   pos.h  = history {segmentStartStep: secondsWhereItStopped}, shared so a new narrator / reload keeps it
+   pos.ms = step where the current music segment started, pos.mo = song offset it started at, pos.mt = when (ms)
+   Rules: music continues where it last stopped (latest history entry at or before this step);
+   the last music cue in the script starts from the beginning; stepping back rewinds the history,
+   so "Start scenen på nytt" replays the scene with the music exactly as it was when the scene began. */
+function songStart(){return Math.max(0,+cfg.musicOpt?.start||0)}
+function songLen(){const el=media.music;return el&&isFinite(el.duration)?el.duration:0}
+function lastMusicCue(){let L=-1;S.steps.forEach((st,k)=>{if(st.cue==='music')L=k});return L}
+function govCue(x){for(let k=x;k>=0;k--){const st=S.steps[k];if(st.cue==='music')return k;if(st.k==='scene'||st.cue==='stop'||st.cue==='black')return -1}return -1}
+function resumeAt(x,h){
+  const keys=Object.keys(h).map(Number).filter(n=>isFinite(n));
+  const L=lastMusicCue(), g=govCue(x);
+  if(g>=0&&g===L&&!keys.some(k=>k>=L))return songStart();
+  let best=-1;for(const k of keys)if(k<=x&&k>best)best=k;
+  if(best<0)return songStart();
+  const e=+h[best]||0, d=songLen();
+  return d&&e>=d-1?songStart():e;
+}
+function offsetOf(p){if(!p||!p.mt)return songStart();let e=(+p.mo||0)+Math.max(0,(Date.now()-p.mt)/1000);const d=songLen();if(d&&e>=d)e=e%d;return e}
+function nowOffset(){const el=media.music;if(playing&&el&&!el.paused&&el.readyState>=1)return el.currentTime;return offsetOf(pos)}
 function updUnlock(){$('unlock').hidden=unlocked||ctrl||!(cfg.sound?.ping==='all'||cfg.sound?.music==='all')}
 
 /* shared audio files: assets if allowed, otherwise chunks in db */
@@ -615,7 +640,7 @@ async function loadAudio(kind){
   }catch(e){url=null}
   if(!url||mediaKey[kind]!==key)return;
   const el=new Audio(url);el.preload='auto';el.loop=kind==='music';media[kind]=el;
-  if(kind==='music'&&playing){playing=false;music(true)}
+  if(kind==='music'&&playing){playing=false;music(true,null,offsetOf(pos))}
 }
 async function retry(fn){for(let a=0;;a++){try{return await fn()}catch(e){if(a<5&&e&&(e.code==='resource_exhausted'||e.code==='unavailable')){await new Promise(r=>setTimeout(r,900*(a+1)+Math.random()*400));continue}throw e}}}
 async function uploadAudio(kind,file,prog){
@@ -632,21 +657,28 @@ async function uploadAudio(kind,file,prog){
 /* ---------- sync ---------- */
 let writing=false, pending=null;
 async function flush(){if(writing||!stateRef)return;writing=true;while(pending){const s=pending;pending=null;try{await stateRef.set(s)}catch(e){if(e&&e.code==='invalid_argument'){canWrite=false;setStatus()}}}writing=false}
-function push(){seq++;const msg={i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()};if(room){room.emit('pos',msg).catch(()=>{});room.presence({nar:msg}).catch(()=>{})}if(stateRef&&canWrite){pending=msg;flush()}}
+function push(){seq++;const msg={i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,h:pos.h||{},ms:pos.ms??-1,mo:+pos.mo||0,mt:+pos.mt||0,seq,t:Date.now()};if(room){room.emit('pos',msg).catch(()=>{});room.presence({nar:msg}).catch(()=>{})}if(stateRef&&canWrite){pending=msg;flush()}}
 function effects(prev,next){
   const st=S&&S.steps[next.i];
   if(next.i===prev.i+1&&st&&st.k==='ping')ping(st.n||1,'p'+next.i);
   if((next.pg||0)>(prev.pg||0))ping(1,'g'+next.pg);
-  if(!!next.music!==!!prev.music)music(!!next.music,'m'+next.i);
+  const restart=!!next.music&&!!prev.music&&next.mt&&prev.mt&&next.mt!==prev.mt;
+  if(!!next.music!==!!prev.music||restart){if(restart)music(false);music(!!next.music,'m'+next.i+'-'+(next.mt||0),offsetOf(next))}
 }
 function musicAt(i){let m=false;for(let k=0;k<=i&&k<S.steps.length;k++){const c=S.steps[k].cue;if(c==='music')m=true;else if(c==='stop'||c==='black')m=false;if(S.steps[k].k==='scene')m=false}return m}
 function go(i,o={}){
   if(!S)return;const prev={...pos};const ni=Math.max(0,Math.min(i,S.steps.length-1));const st=S.steps[ni];
   let mus=pos.music, blk=pos.black;
-  if(ni===prev.i+1&&st){if(st.cue==='music')mus=true;if(st.cue==='stop'||st.cue==='black')mus=false;if(st.cue==='black')blk=true}
+  if(ni===prev.i+1&&st){if(st.k==='scene')mus=false;if(st.cue==='music')mus=true;if(st.cue==='stop'||st.cue==='black')mus=false;if(st.cue==='black')blk=true}
   else if(ni!==prev.i){mus=musicAt(ni);blk=st&&st.cue==='black'}
   if('black' in o)blk=o.black;if('music' in o)mus=o.music;
-  pos={i:ni,black:blk,music:mus,pg:(pos.pg||0)+(o.ping?1:0)};
+  const h={...(prev.h||{})};let ms=prev.ms??-1, mo=+prev.mo||0, mt=+prev.mt||0;
+  if(prev.music&&!mus){const k=ms>=0?ms:prev.i;h[k]=Math.round(nowOffset()*10)/10}   /* remember where the song stopped */
+  if(o.reset!=null){for(const k in h)if(+k>=o.reset)delete h[k]}                     /* restart / scene restart */
+  else if(ni<prev.i){for(const k in h)if(+k>ni)delete h[k]}                          /* stepping back rewinds */
+  if(mus&&!prev.music){ms=ni;mo=Math.round(resumeAt(ni,h)*10)/10;mt=Date.now()}
+  if(!mus){ms=-1;mo=0;mt=0}
+  pos={i:ni,black:blk,music:mus,pg:(pos.pg||0)+(o.ping?1:0),h,ms,mo,mt};
   following=true;$('follow').hidden=true;
   effects(prev,pos);applyPos();push();
 }
@@ -654,10 +686,10 @@ function remote(p){
   if(!p||typeof p.i!=='number')return;
   if(ctrl&&(writing||pending))return;
   const ps=+p.seq||0;if(ps&&ps<seq&&seq-ps<50)return;if(ps)seq=ps;
-  const prev={...pos};const next={i:p.i,black:!!p.black,music:!!p.music,pg:+p.pg||0};
-  if(prev.i===next.i&&prev.black===next.black&&prev.music===next.music&&prev.pg===next.pg)return;
+  const prev={...pos};const next={i:p.i,black:!!p.black,music:!!p.music,pg:+p.pg||0,h:(p.h&&typeof p.h==='object')?{...p.h}:{},ms:typeof p.ms==='number'?p.ms:-1,mo:+p.mo||0,mt:+p.mt||0};
+  if(prev.i===next.i&&prev.black===next.black&&prev.music===next.music&&prev.pg===next.pg&&prev.mt===next.mt&&JSON.stringify(prev.h||{})===JSON.stringify(next.h))return;
   pos=next;
-  if(gotRemote)effects(prev,next);else if(next.music)music(true);
+  if(gotRemote)effects(prev,next);else if(next.music)music(true,null,offsetOf(next));
   gotRemote=true;applyPos();
 }
 let roomOn=false, connTried=false;
@@ -731,8 +763,8 @@ $('prev').onclick=()=>go(pos.i-1);
 $('pingNow').onclick=()=>go(pos.i,{ping:true});
 $('musicBtn').onclick=()=>go(pos.i,{music:!pos.music});
 $('blackBtn').onclick=()=>go(pos.i,{black:!pos.black});
-$('sceneRestart').onclick=()=>{if(!S||!S.scenes.length)return;const sc=S.steps[pos.i]?.sc??0;go(S.scenes[sc].start,{black:false,music:false})};
-let rs=0;$('restart').onclick=()=>{const b=$('restart');if(!rs){b.textContent='Sikker? Trykk igjen';b.classList.add('on');rs=setTimeout(()=>{rs=0;b.textContent='Start på nytt';b.classList.remove('on')},3000);return}clearTimeout(rs);rs=0;b.textContent='Start på nytt';b.classList.remove('on');go(0,{black:false,music:false})};
+$('sceneRestart').onclick=()=>{if(!S||!S.scenes.length)return;const sc=S.steps[pos.i]?.sc??0;go(S.scenes[sc].start,{black:false,music:false,reset:S.scenes[sc].start})};
+let rs=0;$('restart').onclick=()=>{const b=$('restart');if(!rs){b.textContent='Sikker? Trykk igjen';b.classList.add('on');rs=setTimeout(()=>{rs=0;b.textContent='Start på nytt';b.classList.remove('on')},3000);return}clearTimeout(rs);rs=0;b.textContent='Start på nytt';b.classList.remove('on');go(0,{black:false,music:false,reset:0})};
 $('black').onclick=()=>{if(ctrl)go(pos.i,{black:false})};
 $('lines').onclick=e=>{if(!ctrl)return;const el=e.target.closest('.l');if(el)go(+el.dataset.i)};
 $('strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.s;if(ctrl)go(S.scenes[k].start);else{following=false;$('follow').hidden=false;$('l'+S.scenes[k].start)?.scrollIntoView({block:'start'})}};
