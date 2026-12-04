@@ -46,6 +46,7 @@ select,.in{min-height:40px;border-radius:10px;border:1px solid var(--line);backg
 .chip{padding:3px 12px;border-radius:999px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap}
 .chip.me{background:var(--bluefill);color:#fff}
 .chip.now{background:var(--redfill);color:#fff}
+.upd{background:var(--redfill)!important}
 .unlock{border:0;background:var(--bluefill);color:#fff;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
 main{padding-block:20px 40vh}
 .about{margin-bottom:16px;font-size:16px;color:var(--mute)}
@@ -142,7 +143,7 @@ main{padding-top:28px}
     </div>
     <div class="strip" id="strip"></div>
     <div class="bar2">
-      <span><span class="dot" id="dot"></span><span id="status">Kobler til …</span> <button class="unlock" id="unlock" hidden>Slå på lyd</button></span>
+      <span><span class="dot" id="dot"></span><span id="status">Kobler til …</span> <button class="unlock" id="unlock" hidden>Slå på lyd</button> <button class="unlock upd" id="upd" hidden>Ny versjon – trykk for å oppdatere</button></span>
       <span id="nextChip"></span>
     </div>
   </div>
@@ -479,6 +480,7 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const APP_VERSION = '2026-12-04c';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl'},audio:{}};
 
 let text = ORIGINAL, S = null;
@@ -562,8 +564,11 @@ function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if
 function unlock(){if(unlocked)return;unlocked=true;ctx();for(const k in media){const a=media[k];if(a){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}}updUnlock()}
 function canPlay(type){return unlocked&&(ctrl||cfg.sound?.[type]==='all')}
 function tone(f,t0,d,g,type,dest){const a=ctx();if(!a)return;const o=a.createOscillator(),v=a.createGain();o.type=type||'sine';o.frequency.value=f;v.gain.setValueAtTime(0,t0);v.gain.linearRampToValueAtTime(g,t0+.008);v.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(v).connect(dest||a.destination);o.start(t0);o.stop(t0+d+.05)}
-function ping(times=1){
+/* several tabs on one PC: only the first one to react plays a given cue */
+function claim(k){try{const o=JSON.parse(localStorage.getItem('cue')||'{}');if(o.k===k&&Date.now()-o.t<3000)return false;localStorage.setItem('cue',JSON.stringify({k,t:Date.now()}))}catch(e){}return true}
+function ping(times=1,key){
   if(!canPlay('ping'))return;
+  if(key&&!claim(key))return;
   const el=media.ping;
   if(el){let k=0;const one=()=>{el.currentTime=0;el.play().catch(()=>{});if(++k<times)setTimeout(one,700)};one();return}
   const a=ctx();if(!a)return;let t=a.currentTime+.02;
@@ -572,10 +577,11 @@ function ping(times=1){
 const MEL=[[659,1],[659,1],[880,2],[784,1],[740,1],[784,2],[659,1],[587,1],[523,2],[587,1],[659,1],[587,3]];
 function startSynth(){stopSynth();const a=ctx();if(!a)return;bus=a.createGain();bus.connect(a.destination);const B=bus;let t=a.currentTime+.05;const beat=.42;const loop=()=>{for(const[f,b]of MEL){tone(f,t,b*beat*1.6,.16,'triangle',B);t+=b*beat}};loop();synth=setInterval(()=>{if(t-a.currentTime<4)loop()},1000)}
 function stopSynth(){if(synth){clearInterval(synth);synth=null}if(bus){try{bus.disconnect()}catch(e){}bus=null}}
-function music(on){
+function music(on,key){
   if(on&&playing)return;
   playing=false;stopSynth();if(media.music)media.music.pause();
   if(!on||!canPlay('music'))return;
+  if(key&&!claim(key))return;
   playing=true;
   if(media.music){media.music.currentTime=0;media.music.play().catch(()=>{})}else startSynth();
 }
@@ -615,9 +621,9 @@ async function flush(){if(writing||!stateRef)return;writing=true;while(pending){
 function push(){seq++;const msg={i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()};if(room){room.emit('pos',msg).catch(()=>{});room.presence({nar:msg}).catch(()=>{})}if(stateRef&&canWrite){pending=msg;flush()}}
 function effects(prev,next){
   const st=S&&S.steps[next.i];
-  if(next.i===prev.i+1&&st&&st.k==='ping')ping(st.n||1);
-  if((next.pg||0)>(prev.pg||0))ping(1);
-  if(!!next.music!==!!prev.music)music(!!next.music);
+  if(next.i===prev.i+1&&st&&st.k==='ping')ping(st.n||1,'p'+next.i);
+  if((next.pg||0)>(prev.pg||0))ping(1,'g'+next.pg);
+  if(!!next.music!==!!prev.music)music(!!next.music,'m'+next.i);
 }
 function musicAt(i){let m=false;for(let k=0;k<=i&&k<S.steps.length;k++){const c=S.steps[k].cue;if(c==='music')m=true;else if(c==='stop'||c==='black')m=false;if(S.steps[k].k==='scene')m=false}return m}
 function go(i,o={}){
@@ -780,6 +786,10 @@ $('save').onclick=async()=>{
 };
 
 renderScript();setCtrl(ctrl);loadAudio('ping');connect();
+/* tell open pages when a newer version is published (no auto-reload: that would re-lock sound mid-show) */
+async function checkVersion(){if(location.protocol==='file:')return;try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const m=(await r.text()).match(/APP_VERSION = '([^']+)'/);if(m&&m[1]!==APP_VERSION)$('upd').hidden=false}catch(e){}}
+$('upd').onclick=()=>location.reload();
+setInterval(()=>{if(!document.hidden)checkVersion()},120000);addEventListener('focus',checkVersion);
 }
 </script>
 </body>
