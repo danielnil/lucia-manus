@@ -94,6 +94,8 @@ main{padding-block:20px 40vh}
 .cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .cast label,.snd label{display:grid;gap:4px;font:800 13px Archivo,sans-serif;color:var(--red)}
 .snd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.sndbox{display:grid;gap:14px;align-content:start;margin:0;padding:14px 16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.sndbox legend{font:800 16px Archivo,sans-serif;color:var(--ink);padding:0 6px}
 .snd small{font:400 13px "Atkinson Hyperlegible",sans-serif;color:var(--mute)}
 .edit textarea{width:100%;min-height:60vh;border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:14px;font:15px/1.5 ui-monospace,Consolas,monospace}
 .edit details{font-size:15px;color:var(--mute);margin-bottom:10px}
@@ -172,21 +174,25 @@ main{padding-top:28px}
     <div class="cast" id="cast"></div>
 
     <h2>Lyd</h2>
-    <div class="snd">
-      <label>PING-lyd
-        <select id="sndPing"><option value="ctrl">Bare fortellers PC</option><option value="all">Alle PC-er</option></select>
-      </label>
-      <label>Lucia-musikk
-        <select id="sndMusic"><option value="ctrl">Bare fortellers PC</option><option value="all">Alle PC-er</option></select>
-      </label>
+    <div class="snd" id="upl">
+      <fieldset class="sndbox">
+        <legend>PING</legend>
+        <label>Spilles på
+          <select id="sndPing"><option value="ctrl">Bare fortellers PC</option><option value="all">Alle PC-er</option></select>
+        </label>
+        <div id="uplPing"></div>
+      </fieldset>
+      <fieldset class="sndbox">
+        <legend>Lucia-sang</legend>
+        <label>Spilles på
+          <select id="sndMusic"><option value="ctrl">Bare fortellers PC</option><option value="all">Alle PC-er</option></select>
+        </label>
+        <div id="uplMusic"></div>
+        <label>Start sangen ved (sekunder)
+          <input class="in" id="musicStart" type="number" min="0" step="1" inputmode="numeric">
+        </label>
+      </fieldset>
     </div>
-    <div class="snd" style="margin-top:12px">
-      <label>Start sangen ved (sekunder)
-        <input class="in" id="musicStart" type="number" min="0" step="1" inputmode="numeric">
-        <small>Hvor langt inn i Lucia-sangen musikken skal starte.</small>
-      </label>
-    </div>
-    <div class="snd" id="upl" style="margin-top:12px"></div>
 
     <h2>Manus</h2>
     <details>
@@ -486,7 +492,7 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-04f';
+const APP_VERSION = '2026-12-04g';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl'},audio:{},musicOpt:{start:0}};
 
 let text = ORIGINAL, S = null;
@@ -744,7 +750,7 @@ function audioRow(kind,label){
   const a=draft.audio[kind];
   return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':(kind==='ping'?'Ingen fil – standard Teams-pling brukes':'Ingen fil – en innebygd reservemelodi brukes')}</small></label>`;
 }
-function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;$('musicStart').value=(draft.musicOpt||DEFCFG.musicOpt).start||0;$('upl').innerHTML=audioRow('ping','PING-lydfil (f.eks. Teams-plinget)')+audioRow('music','Lucia-sang (f.eks. «Svart senker natten seg»)')}
+function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;$('musicStart').value=(draft.musicOpt||DEFCFG.musicOpt).start||0;$('uplPing').innerHTML=audioRow('ping','Lydfil');$('uplMusic').innerHTML=audioRow('music','Lydfil')}
 function msg(t,c){const m=$('saveMsg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
 function openEdit(on){
   $('editView').hidden=!on;$('view').hidden=on;$('deck').hidden=on||!ctrl;$('editBtn').classList.toggle('on',on);
