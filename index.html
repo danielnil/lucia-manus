@@ -47,7 +47,6 @@ select,.in{min-height:40px;border-radius:10px;border:1px solid var(--line);backg
 .chip.me{background:var(--bluefill);color:#fff}
 .chip.now{background:var(--redfill);color:#fff}
 .upd{background:var(--redfill)!important}
-#ytwrap{position:fixed;left:-10000px;top:0;width:200px;height:113px;overflow:hidden}
 .unlock{border:0;background:var(--bluefill);color:#fff;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
 main{padding-block:20px 40vh}
 .about{margin-bottom:16px;font-size:16px;color:var(--mute)}
@@ -182,13 +181,9 @@ main{padding-top:28px}
       </label>
     </div>
     <div class="snd" style="margin-top:12px">
-      <label>Lucia-sang fra YouTube
-        <input class="in" id="ytUrl" placeholder="Lim inn YouTube-lenke">
-        <small>Brukes når ingen musikkfil er lastet opp.</small>
-      </label>
       <label>Start sangen ved (sekunder)
-        <input class="in" id="ytStart" type="number" min="0" step="1" inputmode="numeric">
-        <small>Gjelder både YouTube og opplastet fil.</small>
+        <input class="in" id="musicStart" type="number" min="0" step="1" inputmode="numeric">
+        <small>Hvor langt inn i Lucia-sangen musikken skal starte.</small>
       </label>
     </div>
     <div class="snd" id="upl" style="margin-top:12px"></div>
@@ -222,7 +217,6 @@ main{padding-top:28px}
   </div>
 </div>
 
-<div id="ytwrap" aria-hidden="true"><div id="ytbox"></div></div>
 <div class="black" id="black"></div>
 
 <script src="config.js"></script>
@@ -492,8 +486,8 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-04e';
-const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl'},audio:{},musicOpt:{yt:'N4U7M48s-H0',start:0}};
+const APP_VERSION = '2026-12-04f';
+const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl'},audio:{},musicOpt:{start:0}};
 
 let text = ORIGINAL, S = null;
 let cfg = JSON.parse(JSON.stringify(DEFCFG));
@@ -591,27 +585,12 @@ function startSynth(){stopSynth();const a=ctx();if(!a)return;bus=a.createGain();
 function stopSynth(){if(synth){clearInterval(synth);synth=null}if(bus){try{bus.disconnect()}catch(e){}bus=null}}
 function music(on,key){
   if(on&&playing)return;
-  playing=false;stopSynth();if(media.music)media.music.pause();if(yt&&ytReady)try{yt.pauseVideo()}catch(e){}
+  playing=false;stopSynth();if(media.music)media.music.pause();
   if(!on||!canPlay('music'))return;
   if(key&&!claim(key))return;
   playing=true;const st=Math.max(0,+cfg.musicOpt?.start||0);
   if(media.music){try{media.music.currentTime=st}catch(e){}media.music.play().catch(()=>{})}
-  else if(yt&&ytReady&&cfg.musicOpt?.yt){try{yt.seekTo(st,true);yt.unMute();yt.setVolume(100);yt.playVideo()}catch(e){startSynth()}}
   else startSynth();
-}
-/* Lucia song from YouTube (used when no music file is uploaded) */
-let yt=null, ytReady=false, ytCur='';
-function ytIdOf(v){v=String(v||'').trim();if(!v)return '';if(/^[\w-]{11}$/.test(v))return v;const m=v.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);return m?m[1]:''}
-function ensureYT(){
-  const id=cfg.musicOpt?.yt||'';
-  if(!id||cfg.audio?.music||!(ctrl||cfg.sound?.music==='all'))return;
-  if(yt){if(ytReady&&id!==ytCur){ytCur=id;yt.cueVideoById({videoId:id,startSeconds:+cfg.musicOpt.start||0})}return}
-  if(!(window.YT&&YT.Player)){if(!$('ytapi')){const sc=document.createElement('script');sc.id='ytapi';sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc)}window.onYouTubeIframeAPIReady=ensureYT;return}
-  ytCur=id;
-  yt=new YT.Player('ytbox',{width:200,height:113,videoId:id,playerVars:{playsinline:1,controls:0,disablekb:1,rel:0},events:{
-    onReady:()=>{ytReady=true;if(playing&&!media.music){playing=false;music(true)}},
-    onStateChange:e=>{if(e.data===0&&playing){yt.seekTo(+cfg.musicOpt.start||0,true);yt.playVideo()}},
-    onError:()=>{ytReady=false;if(playing)startSynth()}}});
 }
 function updUnlock(){$('unlock').hidden=unlocked||ctrl||!(cfg.sound?.ping==='all'||cfg.sound?.music==='all')}
 
@@ -693,7 +672,7 @@ function setStatus(){
 
 let lastSaved=0;
 function applyScript(s){if(!s||!s.exists)return;const d=s.data()||{};if(typeof d.t==='number')lastSaved=Math.max(lastSaved,d.t);if(typeof d.text==='string'&&d.text!==text){text=d.text;renderScript()}}
-function applyCfg(s){if(!s||!s.exists)return;const d=s.data()||{};const nc={cast:{...(d.cast||{})},sound:{...DEFCFG.sound,...(d.sound||{})},audio:{...(d.audio||{})},musicOpt:{...DEFCFG.musicOpt,...(d.musicOpt||{})}};if(JSON.stringify(nc)===JSON.stringify(cfg))return;cfg=nc;ensureYT();renderScript();updUnlock();if(playing&&!canPlay('music'))music(false);loadAudio('ping');loadAudio('music')}
+function applyCfg(s){if(!s||!s.exists)return;const d=s.data()||{};const nc={cast:{...(d.cast||{})},sound:{...DEFCFG.sound,...(d.sound||{})},audio:{...(d.audio||{})},musicOpt:{...DEFCFG.musicOpt,...(d.musicOpt||{})}};if(JSON.stringify(nc)===JSON.stringify(cfg))return;cfg=nc;renderScript();updUnlock();if(playing&&!canPlay('music'))music(false);loadAudio('ping');loadAudio('music')}
 let refreshing=false;
 async function refreshShared(){if(!scriptRef||refreshing)return;refreshing=true;try{const [a,b]=await Promise.all([scriptRef.get(),cfgRef.get()]);applyScript(a);applyCfg(b)}catch(e){}refreshing=false}
 let mayWrite=null, lastNar=0;
@@ -733,7 +712,7 @@ async function connect(){
 }
 
 /* ---------- UI ---------- */
-function setCtrl(on){ctrl=on;store.set('ctrl',on?'1':'0');$('ctrlBtn').classList.toggle('on',on);$('ctrlBtn').setAttribute('aria-pressed',on);$('ctrlBtn').textContent=on?'Forteller ✓':'Jeg er forteller';$('deck').hidden=!on||!$('editView').hidden;ensureYT();loadAudio('music');$('view').classList.toggle('ctrl',on);if(!on&&cfg.sound.music!=='all')music(false);if(!on&&room)room.presence({nar:null}).catch(()=>{});else if(on&&room&&connTried)room.presence({nar:{i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()}}).catch(()=>{});setStatus()}
+function setCtrl(on){ctrl=on;store.set('ctrl',on?'1':'0');$('ctrlBtn').classList.toggle('on',on);$('ctrlBtn').setAttribute('aria-pressed',on);$('ctrlBtn').textContent=on?'Forteller ✓':'Jeg er forteller';$('deck').hidden=!on||!$('editView').hidden;loadAudio('music');$('view').classList.toggle('ctrl',on);if(!on&&cfg.sound.music!=='all')music(false);if(!on&&room)room.presence({nar:null}).catch(()=>{});else if(on&&room&&connTried)room.presence({nar:{i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()}}).catch(()=>{});setStatus()}
 
 document.addEventListener('pointerdown',unlock,{capture:true});
 document.addEventListener('keydown',unlock,{capture:true});
@@ -763,9 +742,9 @@ function castRows(){
 }
 function audioRow(kind,label){
   const a=draft.audio[kind];
-  return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':(kind==='ping'?'Ingen fil – standard Teams-pling brukes':'Ingen fil – YouTube-sangen over brukes')}</small></label>`;
+  return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':(kind==='ping'?'Ingen fil – standard Teams-pling brukes':'Ingen fil – en innebygd reservemelodi brukes')}</small></label>`;
 }
-function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;const mo=draft.musicOpt||DEFCFG.musicOpt;$('ytUrl').value=mo.yt?'https://www.youtube.com/watch?v='+mo.yt:'';$('ytStart').value=mo.start||0;$('upl').innerHTML=audioRow('ping','PING-lydfil (f.eks. Teams-plinget)')+audioRow('music','Lucia-sang (f.eks. «Svart senker natten seg»)')}
+function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;$('musicStart').value=(draft.musicOpt||DEFCFG.musicOpt).start||0;$('upl').innerHTML=audioRow('ping','PING-lydfil (f.eks. Teams-plinget)')+audioRow('music','Lucia-sang (f.eks. «Svart senker natten seg»)')}
 function msg(t,c){const m=$('saveMsg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
 function openEdit(on){
   $('editView').hidden=!on;$('view').hidden=on;$('deck').hidden=on||!ctrl;$('editBtn').classList.toggle('on',on);
@@ -796,15 +775,14 @@ $('upl').onchange=async e=>{const kind=e.target.dataset.up,f=e.target.files&&e.t
 $('reset').onclick=()=>{$('src').value=ORIGINAL;castRows();$('saveMsg').textContent='Originalt manus lagt inn. Trykk «Lagre for alle».'};
 $('save').onclick=async()=>{
   const v=$('src').value;const old={...(cfg.audio||{})};
-  const nc={cast:{},sound:{ping:draft.sound.ping==='all'?'all':'ctrl',music:draft.sound.music==='all'?'all':'ctrl'},audio:draft.audio,musicOpt:{yt:ytIdOf($('ytUrl').value),start:Math.max(0,Math.round(+$('ytStart').value||0))}};
-  if($('ytUrl').value.trim()&&!nc.musicOpt.yt){msg('YouTube-lenken ble ikke forstått. Lim inn hele lenken til videoen.','err');return}
+  const nc={cast:{},sound:{ping:draft.sound.ping==='all'?'all':'ctrl',music:draft.sound.music==='all'?'all':'ctrl'},audio:draft.audio,musicOpt:{start:Math.max(0,Math.round(+$('musicStart').value||0))}};
   if(!scriptRef){msg('Ikke tilkoblet – kan ikke lagre for alle.','err');return}
   const btn=$('save');btn.disabled=true;msg('Lagrer …');
   try{
     const t=Date.now();
     await retry(()=>scriptRef.set({text:v,t}));await retry(()=>cfgRef.set(nc));
     const chk=await scriptRef.get();if(!chk.exists||chk.data().text!==v)throw {code:'unconfirmed'};
-    text=v;cfg=nc;lastSaved=t;renderScript();ensureYT();loadAudio('ping');loadAudio('music');updUnlock();
+    text=v;cfg=nc;lastSaved=t;renderScript();loadAudio('ping');loadAudio('music');updUnlock();
     if(room)try{room.emit('sync',{t})}catch(e){}
     msg('Lagret – alle skjermer oppdateres nå.','ok');setTimeout(()=>openEdit(false),900);
     for(const k of ['ping','music']){const o=old[k];if(o&&o.chunks&&JSON.stringify(o)!==JSON.stringify(nc.audio[k]))for(let c=0;c<o.chunks;c++)db.doc(`audio/${o.key}-${c}`).delete().catch(()=>{})}
