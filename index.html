@@ -15,7 +15,7 @@
    COLOUR white paper / ink, Lucia-sash red for names, saffron glow for the current line; always dark (stage-friendly); dark control deck
    TYPE Archivo 800 for headings + Atkinson Hyperlegible for reading
    LAYOUT slim sticky header; one centred reading column; narrator gets a dark bottom deck */
-:root{color-scheme:dark;--bg:#121011;--paper:#1d1a1b;--ink:#f1ece8;--mute:#9d9496;--line:#2e2a2b;--red:#ff6074;--glow:#4f3c12;--mine:#162138;--mineb:#7aa8ff;--deck:#1e1819;--deckink:#f4efeb;--redfill:#c3132f;--bluefill:#2f6fe0}
+:root{color-scheme:dark;--bg:#24212a;--paper:#2f2b36;--ink:#f5f2f7;--mute:#bab3c1;--line:#443f4c;--red:#ff8f9c;--glow:#ffd54f;--curink:#1d1600;--curwho:#8a0f22;--mine:#2b4a80;--mineb:#9cc2ff;--deck:#17151b;--deckink:#f4efeb;--redfill:#c3132f;--bluefill:#2563d9}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-top:150px}
@@ -59,12 +59,16 @@ main{padding-block:20px 40vh}
 .l.ping .txt span{display:inline-block;font:800 15px Archivo,sans-serif;color:#fff;background:var(--redfill);border-radius:6px;padding:2px 10px;letter-spacing:.05em}
 .l.scene{display:block;margin-top:30px;padding:12px 14px 6px;border-radius:0;border-top:2px solid var(--ink)}
 .l.scene .txt{font:800 clamp(20px,2.4vw,26px)/1.15 Archivo,sans-serif;letter-spacing:-.01em}
-.l.past{opacity:.38}
+.l.past{opacity:.5}
 .l.mine{box-shadow:inset 4px 0 0 var(--mineb)}
 .l.mine:not(.cur){background:var(--mine)}
+.l.mine:not(.cur) .who{color:#ffffff}
 .l.cur{background:var(--glow);opacity:1;font-size:clamp(22px,2.6vw,28px);line-height:1.35;padding-block:16px;box-shadow:inset 6px 0 0 var(--red)}
-.l.cur .who{font-size:17px;color:var(--ink)}
-.l.cur.dir .txt{color:var(--ink);font-size:inherit}
+.l.cur{color:var(--curink);box-shadow:inset 6px 0 0 var(--redfill)}
+.l.cur.mine{box-shadow:inset 6px 0 0 var(--bluefill)}
+.l.cur .who{font-size:17px;color:var(--curwho)}
+.l.cur .who em{color:#5c4a00}
+.l.cur.dir .txt{color:var(--curink);font-size:inherit}
 .ctrl .l{cursor:pointer}
 .ctrl .l:hover:not(.cur){background:var(--paper)}
 .tips{margin-top:48px;font-size:15px;color:var(--mute)}
@@ -553,7 +557,7 @@ function scrollToCur(){const el=$('l'+pos.i);if(!el)return;lastAuto=Date.now();e
 
 /* ---------- sound ---------- */
 let ac=null, unlocked=false, bus=null, synth=null, playing=false;
-const media={ping:null,music:null}, mediaKey={ping:'',music:''};
+const media={ping:null,music:null}, mediaKey={ping:null,music:''};
 function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
 function unlock(){if(unlocked)return;unlocked=true;ctx();for(const k in media){const a=media[k];if(a){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}}updUnlock()}
 function canPlay(type){return unlocked&&(ctrl||cfg.sound?.[type]==='all')}
@@ -582,7 +586,7 @@ async function loadAudio(kind){
   const a=cfg.audio?.[kind];const key=a?JSON.stringify(a):'';
   if(key===mediaKey[kind])return;mediaKey[kind]=key;
   if(media[kind]){media[kind].pause();media[kind]=null}
-  if(!a)return;
+  if(!a){if(kind==='ping'){const el=new Audio('sounds/teams-ping.mp3');el.preload='auto';media.ping=el}return}
   let url=null;
   try{
     if(a.asset)url='/_blob/'+encodeURIComponent(a.asset);
@@ -724,7 +728,7 @@ function castRows(){
 }
 function audioRow(kind,label){
   const a=draft.audio[kind];
-  return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':'Ingen fil – en innebygd reservelyd brukes'}</small></label>`;
+  return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':(kind==='ping'?'Ingen fil – standard Teams-pling brukes':'Ingen fil – en innebygd reservemelodi brukes')}</small></label>`;
 }
 function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;$('upl').innerHTML=audioRow('ping','PING-lydfil (f.eks. Teams-plinget)')+audioRow('music','Lucia-sang (f.eks. «Svart senker natten seg»)')}
 function msg(t,c){const m=$('saveMsg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
@@ -775,7 +779,7 @@ $('save').onclick=async()=>{
   btn.disabled=!canWrite;
 };
 
-renderScript();setCtrl(ctrl);connect();
+renderScript();setCtrl(ctrl);loadAudio('ping');connect();
 }
 </script>
 </body>

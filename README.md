@@ -6,6 +6,7 @@ Interaktivt manus for julebordsketsjen. Fortelleren blar, og alle andre skjermer
 - Åpne siden, velg **Min rolle** for å få dine replikker markert.
 - Fortelleren trykker **Jeg er forteller** og blar med **Neste** / mellomrom / piltaster.
 - **Rediger** endrer manus, rollenavn og lyder for alle.
+- PING bruker Teams-plinget i `sounds/teams-ping.mp3` som standard. En egen lyd kan lastes opp under Rediger → Lyd.
 
 ## Oppsett av synkronisering (Firebase, gratis)
 1. Gå til https://console.firebase.google.com og lag et nytt prosjekt (Google Analytics trengs ikke).
