@@ -492,7 +492,7 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-04d';
+const APP_VERSION = '2026-12-04e';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl'},audio:{},musicOpt:{yt:'N4U7M48s-H0',start:0}};
 
 let text = ORIGINAL, S = null;
@@ -617,6 +617,7 @@ function updUnlock(){$('unlock').hidden=unlocked||ctrl||!(cfg.sound?.ping==='all
 
 /* shared audio files: assets if allowed, otherwise chunks in db */
 async function loadAudio(kind){
+  if(kind==='music'&&!(ctrl||cfg.sound?.music==='all'))return; /* only PCs that may play it download the song */
   const a=cfg.audio?.[kind];const key=a?JSON.stringify(a):'';
   if(key===mediaKey[kind])return;mediaKey[kind]=key;
   if(media[kind]){media[kind].pause();media[kind]=null}
@@ -732,7 +733,7 @@ async function connect(){
 }
 
 /* ---------- UI ---------- */
-function setCtrl(on){ctrl=on;store.set('ctrl',on?'1':'0');$('ctrlBtn').classList.toggle('on',on);$('ctrlBtn').setAttribute('aria-pressed',on);$('ctrlBtn').textContent=on?'Forteller ✓':'Jeg er forteller';$('deck').hidden=!on||!$('editView').hidden;ensureYT();$('view').classList.toggle('ctrl',on);if(!on&&cfg.sound.music!=='all')music(false);if(!on&&room)room.presence({nar:null}).catch(()=>{});else if(on&&room&&connTried)room.presence({nar:{i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()}}).catch(()=>{});setStatus()}
+function setCtrl(on){ctrl=on;store.set('ctrl',on?'1':'0');$('ctrlBtn').classList.toggle('on',on);$('ctrlBtn').setAttribute('aria-pressed',on);$('ctrlBtn').textContent=on?'Forteller ✓':'Jeg er forteller';$('deck').hidden=!on||!$('editView').hidden;ensureYT();loadAudio('music');$('view').classList.toggle('ctrl',on);if(!on&&cfg.sound.music!=='all')music(false);if(!on&&room)room.presence({nar:null}).catch(()=>{});else if(on&&room&&connTried)room.presence({nar:{i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()}}).catch(()=>{});setStatus()}
 
 document.addEventListener('pointerdown',unlock,{capture:true});
 document.addEventListener('keydown',unlock,{capture:true});
