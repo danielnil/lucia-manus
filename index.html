@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#121011">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>En helt vanlig dag</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE a working prompter for a Christmas skit: calm, legible from a distance
+   IDEA a lit prompt book: the line being spoken glows like a Lucia candle, the rest is quiet paper
+   PICTURE the script itself, current line large and lit, with a scene strip that fills as the play moves
+   COLOUR white paper / ink, Lucia-sash red for names, saffron glow for the current line; always dark (stage-friendly); dark control deck
+   TYPE Archivo 800 for headings + Atkinson Hyperlegible for reading
+   LAYOUT slim sticky header; one centred reading column; narrator gets a dark bottom deck */
+:root{color-scheme:dark;--bg:#121011;--paper:#1d1a1b;--ink:#f1ece8;--mute:#9d9496;--line:#2e2a2b;--red:#ff6074;--glow:#4f3c12;--mine:#162138;--mineb:#7aa8ff;--deck:#1e1819;--deckink:#f4efeb;--redfill:#c3132f;--bluefill:#2f6fe0}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:150px}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.gut{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:900px;margin:0 auto}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-block:10px 8px}
+h1{font:800 clamp(18px,2vw,22px)/1.1 Archivo,sans-serif;letter-spacing:-.01em;margin:0;margin-right:auto}
+h1 small{display:block;font:500 14px Archivo,sans-serif;color:var(--mute);letter-spacing:0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-size:15px;font-weight:700}
+.btn:hover{border-color:var(--mute)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--mineb);outline-offset:2px}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.red{background:var(--redfill);color:#fff;border-color:var(--redfill)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+select,.in{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:6px 12px;font-size:16px}
+#role{border-radius:999px;font-size:15px;font-weight:700}
+.strip{display:flex;gap:3px}
+.strip button{flex:1;height:6px;border:0;padding:0;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+.strip button i{position:absolute;inset:0 auto 0 0;background:var(--red);width:0}
+.bar2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 14px;padding-block:8px 10px;font-size:14px;color:var(--mute)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px;vertical-align:1px}
+.dot.live{background:#2fa84f}
+.chip{padding:3px 12px;border-radius:999px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap}
+.chip.me{background:var(--bluefill);color:#fff}
+.chip.now{background:var(--redfill);color:#fff}
+.unlock{border:0;background:var(--bluefill);color:#fff;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+main{padding-block:20px 40vh}
+.about{margin-bottom:16px;font-size:16px;color:var(--mute)}
+.about summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.about p{margin:4px 0}
+.l{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:2px 18px;padding:7px 14px;border-radius:10px;scroll-margin-top:170px;transition:background .25s,opacity .25s}
+.who{font:800 14px/1.9 Archivo,sans-serif;color:var(--red);text-align:right}
+.who em{display:block;font:500 13px/1.2 Archivo,sans-serif;font-style:normal;color:var(--mute)}
+.txt{overflow-wrap:anywhere}
+.l.dir .txt{font-style:italic;color:var(--mute);font-size:16px}
+.l.ping .txt span{display:inline-block;font:800 15px Archivo,sans-serif;color:#fff;background:var(--redfill);border-radius:6px;padding:2px 10px;letter-spacing:.05em}
+.l.scene{display:block;margin-top:30px;padding:12px 14px 6px;border-radius:0;border-top:2px solid var(--ink)}
+.l.scene .txt{font:800 clamp(20px,2.4vw,26px)/1.15 Archivo,sans-serif;letter-spacing:-.01em}
+.l.past{opacity:.38}
+.l.mine{box-shadow:inset 4px 0 0 var(--mineb)}
+.l.mine:not(.cur){background:var(--mine)}
+.l.cur{background:var(--glow);opacity:1;font-size:clamp(22px,2.6vw,28px);line-height:1.35;padding-block:16px;box-shadow:inset 6px 0 0 var(--red)}
+.l.cur .who{font-size:17px;color:var(--ink)}
+.l.cur.dir .txt{color:var(--ink);font-size:inherit}
+.ctrl .l{cursor:pointer}
+.ctrl .l:hover:not(.cur){background:var(--paper)}
+.tips{margin-top:48px;font-size:15px;color:var(--mute)}
+.tips summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.deck{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--deck);color:var(--deckink);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 #0003}
+.deck .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.deck .btn{background:transparent;color:var(--deckink);border-color:#ffffff40}
+.deck .btn:hover{border-color:#ffffffa0}
+.deck .btn.on{background:var(--deckink);color:var(--deck)}
+.deck .big{flex:1 1 200px;min-height:54px;font-size:20px;background:#ffd25a;color:#1b1516;border-color:#ffd25a}
+.deck .big:hover{border-color:#fff}
+.deck .hint{font-size:13px;opacity:.6;margin-left:auto}
+.deck .count{font:800 15px Archivo,sans-serif;font-variant-numeric:tabular-nums;opacity:.85;white-space:nowrap}
+.follow{position:fixed;right:max(4vw,16px);bottom:130px;z-index:25}
+.edit{padding-block:20px 60px}
+.edit h2{font:800 20px Archivo,sans-serif;margin:28px 0 10px}
+.saverow{position:sticky;top:0;z-index:21;background:var(--bg);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:12px;border-bottom:1px solid var(--line)}
+.saverow strong{font:800 20px Archivo,sans-serif;margin-right:auto}
+.msg{font-size:14px;color:var(--mute)}
+.msg.err{color:var(--red);font-weight:700}
+.msg.ok{color:#2fa84f;font-weight:700}
+.cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.cast label,.snd label{display:grid;gap:4px;font:800 13px Archivo,sans-serif;color:var(--red)}
+.snd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.snd small{font:400 13px "Atkinson Hyperlegible",sans-serif;color:var(--mute)}
+.edit textarea{width:100%;min-height:60vh;border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:14px;font:15px/1.5 ui-monospace,Consolas,monospace}
+.edit details{font-size:15px;color:var(--mute);margin-bottom:10px}
+.edit details summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.edit code{color:var(--ink);font-weight:700}
+.black{position:fixed;inset:0;z-index:50;background:#000;opacity:0;pointer-events:none;transition:opacity 1.6s}
+.black.show{opacity:1;pointer-events:auto}
+.strip button span{display:none}
+@media(min-width:900px){
+html{scroll-padding-top:24px}
+header.gut{position:fixed;top:0;left:0;bottom:0;width:270px;border-bottom:0;border-right:1px solid var(--line);overflow-y:auto;padding:22px 18px}
+header .wrap{display:flex;flex-direction:column;gap:16px;max-width:none}
+.top{flex-direction:column;align-items:stretch;gap:14px;padding:0}
+h1{margin:0;font-size:22px}
+h1 small{margin-top:6px}
+.ctl{flex-direction:column;align-items:stretch}
+#role{width:100%}
+.bar2{order:1;flex-direction:column;align-items:flex-start;padding:0}
+.strip{order:2;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:12px}
+.strip button{height:auto;text-align:left;padding:8px 10px 10px;background:transparent;border-radius:8px;font:500 14px/1.25 Archivo,sans-serif;color:var(--mute)}
+.strip button:hover{background:var(--paper)}
+.strip button i{inset:auto auto 0 10px;height:3px;border-radius:2px;max-width:calc(100% - 20px)}
+.strip button span{display:block;position:relative}
+.strip button.cur{background:var(--paper);color:var(--ink);font-weight:800}
+.strip button.done{color:var(--ink)}
+main,.edit{margin-left:270px}
+main{padding-top:28px}
+.deck{left:270px}
+.l{scroll-margin-top:24px}
+}
+.warn{background:var(--redfill);color:#fff;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;line-height:1.4;margin:0 0 14px}
+.deck .warn{flex:1 1 100%;margin:0;background:#c3132f}
+@media(prefers-reduced-motion:reduce){.l,.black{transition:none}}
+@media(max-width:640px){body{font-size:17px}.l{grid-template-columns:1fr;gap:0}.who{text-align:left;line-height:1.4}.who em{display:inline;margin-left:6px}.deck .hint{display:none}}
+</style>
+</head>
+<body>
+<header class="gut">
+  <div class="wrap">
+    <div class="top">
+      <h1><span id="title">En helt vanlig dag</span><small id="sceneNow"></small></h1>
+      <div class="ctl">
+        <select id="role" aria-label="Min rolle"><option value="">Min rolle …</option></select>
+        <button class="btn" id="ctrlBtn" aria-pressed="false">Jeg er forteller</button>
+        <button class="btn" id="editBtn">Rediger</button>
+      </div>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="bar2">
+      <span><span class="dot" id="dot"></span><span id="status">Kobler til …</span> <button class="unlock" id="unlock" hidden>Slå på lyd</button></span>
+      <span id="nextChip"></span>
+    </div>
+  </div>
+</header>
+
+<main class="gut" id="view">
+  <div class="wrap">
+    <p class="warn" id="outWarn" hidden></p>
+    <details class="about" id="about"></details>
+    <div id="lines"></div>
+    <details class="tips" id="tips"></details>
+  </div>
+</main>
+
+<section class="edit gut" id="editView" hidden>
+  <div class="wrap">
+    <div class="saverow">
+      <strong>Rediger</strong>
+      <span class="msg" id="saveMsg"></span>
+      <button class="btn" id="cancel">Avbryt</button>
+      <button class="btn red" id="save">Lagre for alle</button>
+    </div>
+
+    <h2>Roller</h2>
+    <p class="msg" style="margin-top:-4px">Endre et navn her, så endres det i hele manuset.</p>
+    <div class="cast" id="cast"></div>
+
+    <h2>Lyd</h2>
+    <div class="snd">
+      <label>PING-lyd
+        <select id="sndPing"><option value="ctrl">Bare fortellers PC</option><option value="all">Alle PC-er</option></select>
+      </label>
+      <label>Lucia-musikk
+        <select id="sndMusic"><option value="ctrl">Bare fortellers PC</option><option value="all">Alle PC-er</option></select>
+      </label>
+    </div>
+    <div class="snd" id="upl" style="margin-top:12px"></div>
+
+    <h2>Manus</h2>
+    <details>
+      <summary>Slik skriver du manus</summary>
+      <p>Én linje per replikk. <code># SCENE …</code> er sceneoverskrift, <code>NAVN: tekst</code> er replikk, <code>(tekst)</code> er regi.
+      <code>PING!</code> spiller pling (<code>PING! PING!</code> to ganger). Regi med «musikk starter» / «musikken stopper» styrer musikken, og <code>(BLACKOUT.)</code> gjør skjermene svarte.
+      <code>= Tittel</code> setter tittelen, <code>&gt;</code> havner under «Om stykket», og <code>*</code> under sceneinstruksjoner.</p>
+    </details>
+    <textarea id="src" spellcheck="false" aria-label="Manus"></textarea>
+    <p><button class="btn" id="reset">Tilbakestill til originalt manus</button></p>
+  </div>
+</section>
+
+<button class="btn on follow" id="follow" hidden>Følg forteller ↓</button>
+
+<div class="deck gut" id="deck" hidden>
+  <div class="wrap">
+    <p class="warn" id="deckWarn" hidden></p>
+    <button class="btn" id="prev" aria-label="Forrige">◀</button>
+    <button class="btn big" id="next">Neste ▶</button>
+    <button class="btn" id="pingNow">PING</button>
+    <button class="btn" id="musicBtn">Musikk</button>
+    <button class="btn" id="blackBtn">Blackout</button>
+    <button class="btn" id="sceneRestart">Start scenen på nytt</button>
+    <button class="btn" id="restart">Start på nytt</button>
+    <span class="count" id="count"></span>
+    <span class="hint">Mellomrom / piler · klikk en linje for å hoppe</span>
+  </div>
+</div>
+
+<div class="black" id="black"></div>
+
+<script src="config.js"></script>
+<script>
+{
+const ORIGINAL = `= En helt vanlig dag hos SD Worx
+> En Luciasketsj fra kontoret i Trondheim
+> Lengde: ca. 6–8 minutter  |  Sjanger: kontorhumor med litt drama
+> REKVISITTER: PC-er/laptoper, kaffekopper, Lucia-krone eller elektriske lys, bolle med lussekatter, glitter og Teams-lyd (PING).
+> ROLLER
+> KAROLINE, MPS: Prøver å holde kontrollen og beskytte kunden mot kaoset.
+> OLENA, MPS: Overvåker kundedialogen. Hvert PING øker pulsen i rommet.
+> INGRID: Ett hovedmål for dagen: Lucia skal gjennomføres.
+> DANIEL, PRODUCTS: Kaster seg inn i den tekniske feilsøkingen.
+> KRISTIAN, PRODUCTS: Daniels makker i jakten på feilen.
+> FORTELLER (EIRIN): Valgfri. Binder scenene sammen.
+> BJØRNAR: Kommer inn og ser hva som skjer.
+> LYD OG REKVISITT (EIRIN): Ansvar for scenografi
+# SCENE 1 – EN HELT VANLIG MORGEN
+(Karoline og Olena sitter ved PC-ene med kaffe. Ingrid kommer inn med en bolle lussekatter, glitter og Lucia-lys.)
+FORTELLER: Det er en helt vanlig arbeidsdag hos SD Worx i Trondheim.
+(Pause.)
+FORTELLER: Eller ... nesten vanlig. For i dag er det Lucia.
+INGRID: God morgen! Husk Luciamarkering klokka ti!
+OLENA: Åh, koselig!
+INGRID: Det blir Luciatog, lys og lussekatter.
+KAROLINE: Perfekt. Dette blir sikkert en rolig og hyggelig dag.
+(Karoline stopper.)
+KAROLINE: Vent. Jeg skulle ikke sagt det.
+PING!
+(Alle ser mot PC-en.)
+OLENA: Vi har fått en sak.
+KAROLINE: Alvorlig?
+OLENA: Kunden har skrevet «HASTER!!!» med tre utropstegn
+(Pause.)
+KAROLINE: Tre utropstegn?
+OLENA: Tre.
+(Karoline reiser seg.)
+KAROLINE: Vi trenger Products.
+INGRID: Lussekatt først?
+KAROLINE: Ikke nå.
+(Ingrid går fornærmet bort med bollen.)
+# SCENE 2 – PRODUCTS TILKALLES
+(Daniel og Kristian kommer inn.)
+DANIEL: Hva har skjedd?
+KAROLINE: Kunden får en feilmelding.
+KRISTIAN: Hva står det?
+OLENA: «Unexpected error.»
+(Daniel og Kristian ser på hverandre.)
+KRISTIAN OG DANIEL: Oisann?
+KRISTIAN: Har du sett denne før?
+DANIEL: Nei, skal vi prøve å klikke den bort?
+KAROLINE: Det hjelper ikke. Kan dere fikse det?
+DANIEL: Har kunden prøvd flere ganger?
+KAROLINE: Ja.
+KRISTIAN: Logget ut og inn?
+OLENA: Ja.
+DANIEL: Annen nettleser?
+KAROLINE: JA.
+(Daniel trekker pusten.)
+DANIEL: Da begynner dette å bli teknisk.
+KAROLINE: Det er derfor dere er her.
+(Daniel setter seg foran PC-en.)
+DANIEL: Jeg må se på loggene.
+OLENA: Ser du noe?
+DANIEL: Ja.
+KAROLINE: Hva?
+DANIEL: Logger.
+(Pause.)
+KAROLINE: Betryggende.
+# SCENE 3 – LUCIA NÆRMER SEG
+(Ingrid kommer tilbake med Lucia-lys og lussekatter.)
+INGRID: Fem minutter til Lucia!
+KAROLINE: Vi kommer snart!
+INGRID: Det sa du for ti minutter siden.
+DANIEL: Jeg kommer ikke.
+INGRID: Det blir lussekatter.
+(Daniel stopper.)
+DANIEL: Jeg kommer.
+KAROLINE: Daniel!
+DANIEL: Jeg kan feilsøke og spise lussekatt samtidig.
+KRISTIAN: Multitasking. Det er derfor han jobber i Products.
+PING!
+(Alle fryser.)
+OLENA: Kunden skriver igjen.
+KAROLINE: Hva skriver de?
+OLENA: «Any update???» med tre spørsmålstegn!
+(Stillhet.)
+KAROLINE: Tre spørsmålstegn.
+INGRID: Er tre spørsmålstegn verre enn tre utropstegn?
+KRISTIAN: Jeg tror det er omtrent samme alvorlighetsgrad.
+DANIEL: Vent ...
+(Alle ser på Daniel.)
+KAROLINE: Fant du det?
+DANIEL: Nei.
+(Pause.)
+DANIEL: Men jeg fant en feilmelding fra 2023.
+KAROLINE: Er den relevant?
+DANIEL: Sannsynligvis ikke.
+KAROLINE: Flott.
+# SCENE 4 – LUCIA MØTER KRISESTAB
+(Luciamusikk starter. Ingrid tar på seg Lucia-krone eller lys.)
+INGRID: NÅ ER DET LUCIA!
+KAROLINE: Ingrid, vi kan ikke nå!
+INGRID: Jo. Det er faktisk 13. desember. Dette har vært planlagt en stund.
+PING!
+OLENA: Ny melding fra kunden!
+(Luciamusikken stopper brått.)
+KAROLINE: Hva nå?!
+OLENA: «Payroll is tomorrow.»
+(Alle trekker pusten.)
+KRISTIAN: OK.
+DANIEL: Da må vi finne ut av dette.
+(Daniel og Kristian setter seg svært dramatisk rundt PC-en.)
+INGRID: Skal jeg ... skru av Lucia?
+KAROLINE: Nei, nei. Bare fortsett.
+(Ingrid går Luciatog alene rundt dem.)
+DANIEL: Det ser ut som det er en feil i databasen.
+KAROLINE: Kan det fikses?
+DANIEL: Alt kan fikses.
+(Pause.)
+DANIEL: Spørsmålet er hva som ødelegges når vi fikser det.
+(Ingrid stopper midt i Luciatoget.)
+INGRID: Her var det dårlig luciastemning.
+FORTELLER: Hva skjer nå? Vil Ingrid få luciatoget sitt? Løser de feilen i databasen, og hvilke konsekvenser får dette for andre kunder? Får kunden hjelp? Blir det jul? Fortsettelse følger…..
+(END SCENE!)
+# SCENE 5 – FULL KRISE
+FORTELLER: Feilsøkingen fortsetter i SD worx, all hands on deck, Ingrid venter fortsatt på luciatog.
+(Alle kommer inn og setter seg ned. Ingrid går rundt i bakgrunnen)
+KAROLINE: OK! Nå trenger vi struktur. MPS tar kunden. Products feilsøker. Ingen panikk.
+(alle jobber videre)
+DANIEL: Jeg trenger litt tid på å finne ut av det, har noen sett Tor Erik?
+KAROLINE: INGEN PANIKK!
+OLENA: Skal vi opprette en Teams-chat?
+KAROLINE: Ja.
+KRISTIAN: Vi har allerede en Teams-chat.
+OLENA: Den har 47 meldinger.
+KAROLINE: Lag en ny.
+OLENA: Hva skal den hete?
+KAROLINE: «URGENT – ISSUE».
+DANIEL: Vi har tre chatter som heter det.
+(Pause.)
+KAROLINE: «URGENT – ISSUE – NEW».
+OLENA: Perfekt.
+INGRID: Har noen lyst på lussekatt?
+KAROLINE: INGRID!
+KRISTIAN: Jeg tar en.
+KAROLINE: Kristian!
+KRISTIAN: Karoline. Man feilsøker ikke på tom mage.
+(Daniel tar også en.)
+DANIEL: Ja Kristian, det tror jeg vi alle kan være enige om.
+# SCENE 6 – GJENNOMBRUDDET
+(Daniel stirrer på skjermen.)
+DANIEL: VENT!
+(Alle fryser. Ingrid fryser midt i en bit av lussekatten.)
+KAROLINE: Hva?!
+DANIEL: Jeg har funnet noe.
+OLENA: Feilen?
+DANIEL: En feil.
+KAROLINE: DEN riktige feilen?
+DANIEL: Det vet vi ikke ennå.
+KRISTIAN: Vent litt ...
+(Kristian peker på skjermen.)
+KRISTIAN: Der!
+KAROLINE: Hva?
+KRISTIAN: Det mangler en verdi i et felt.
+(Karoline ser på skjermen.)
+KAROLINE: Men det feltet er obligatorisk.
+(Daniel studerer skjermen.)
+DANIEL: Tydeligvis ikke obligatorisk nok.
+KAROLINE: Kan vi fikse det?
+DANIEL: Allerede gjort.
+KAROLINE: TEST!
+(Daniel trykker dramatisk på Enter. Lang pause.)
+DANIEL: Det fungerer.
+KAROLINE: Er du sikker?
+DANIEL: Det fungerer hos meg.
+(Alle stønner.)
+KAROLINE: TEST IGJEN!
+(Daniel klikker.)
+DANIEL: Fortsatt hos meg.
+# SCENE 7 – BJØRNAR KOMMER INN
+(Kaos. Ingrid har Lucia-krone. Daniel og Kristian sitter foran PC-en. Olena følger med på kunden. Karoline står midt i rommet.)
+(Bjørnar kommer inn og stopper.)
+BJØRNAR: Hva ... skjer her?
+(Alle svarer samtidig.)
+KAROLINE: Kundesak!
+OLENA: Fem utropstegn!
+DANIEL: Logger!
+KRISTIAN: Manglende verdi!
+INGRID: LUSSEKATTER!
+(Lars Bjørnar ser fra person til person. Lang pause.)
+BJØRNAR: ... så en helt vanlig dag på kontoret?
+(Alle stopper.)
+KAROLINE: Ja.
+DANIEL: Stort sett.
+PING!
+(Alle fryser.)
+OLENA: Kunden svarer!
+ALLE: HVA SIER DE?!
+(Olena leser.)
+OLENA: «It works now. Thanks! 😊»
+(Full jubel.)
+BJØRNAR: Flott! Hva var problemet?
+(Karoline, Daniel, Kristian og Olena forklarer samtidig.)
+BJØRNAR: Vet dere hva ...
+(Alle blir stille.)
+BJØRNAR: Jeg trenger ikke vite.
+(Snur seg mot Ingrid.)
+BJØRNAR: Er det flere lussekatter?
+INGRID: Endelig noen som prioriterer riktig.
+# SCENE 8 – LYSET VENDER TILBAKE
+(Ingrid deler ut Lucia-lys til alle.)
+INGRID: Greit. Nå går vi Lucia.
+(Luciamusikken starter.)
+KAROLINE: Endelig. Fred. Ro. Ingen kritiske saker.
+(Kristian stopper.)
+KRISTIAN: Du burde ikke sagt det.
+PING!
+(Musikken stopper. Alle snur seg mot Olena.)
+KAROLINE: Nei.
+OLENA: Jo.
+DANIEL: Hvor ille?
+(Olena leser.)
+OLENA: Ny sak.
+KAROLINE: Hvor mange utropstegn?
+(Olena teller på skjermen.)
+OLENA: Fem.
+(Alle gisper.)
+DANIEL: Fem?!
+(Daniel gir fra seg Lucia-lyset og åpner PC-en.)
+DANIEL: Jeg åpner loggene.
+KRISTIAN: Jeg sjekker databasen.
+OLENA: Jeg tar kunden.
+KAROLINE: Jeg lager Teams-chatten.
+OLENA: Hva kaller du den?
+KAROLINE: «URGENT – ISSUE – NEW – FINAL».
+(Ingrid står igjen med Lucia-lyset.)
+INGRID: NEI!
+(Alle stopper.)
+INGRID: Nå har jeg ventet alt for lenge, dette får vente. Kunden feirer sikker også Lucia nå.
+(Stillhet.)
+DANIEL: Fair enough.
+(Daniel tar med seg laptopen.)
+INGRID: Daniel ...
+DANIEL: Hva?
+INGRID: Legg. Fra deg. PC-en.
+(Daniel legger den motvillig fra seg. Alle stiller seg i Luciatog. Musikk starter.)
+INGRID: Kom igjen, nå går vi!
+(De begynner å gå.)
+PING!
+(Alle stanser, men ingen snur seg.)
+KAROLINE: Ingen ser på den.
+(Pause.)
+OLENA: Enig.
+(De fortsetter å gå.)
+FORTELLER: Og slik senket julefreden seg over SD Worx i Trondheim ...
+PING! PING!
+KAROLINE: ... i cirka fire sekunder.
+(BLACKOUT.)
+* Hold tempoet høyt og pausene tydelige. De lengste pausene skal komme etter de mest absurde replikkene.
+* Bruk samme PING-lyd hver gang. Etter hvert blir lyden en vits i seg selv.
+* I scene 7 bør alle rope replikkene samtidig, før Lars Bjørnar tar en lang og rolig pause.
+* Luciamusikken kan starte og stoppe brått for ekstra komisk effekt.
+* Replikkene kan gjerne ligge i mapper eller holdes på løse ark under øving.`;
+
+
+const $ = id => document.getElementById(id);
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl'},audio:{}};
+
+let text = ORIGINAL, S = null;
+let cfg = JSON.parse(JSON.stringify(DEFCFG));
+let pos = {i:0, black:false, music:false, pg:0}, seq = 0;
+let ctrl = store.get('ctrl')==='1', role = store.get('role')||'';
+let db = null, room = null, assets = null, stateRef = null, scriptRef = null, cfgRef = null, canWrite = true, live = false;
+let following = true, lastAuto = 0, gotRemote = false;
+
+function parse(src){
+  const r = {title:'', intro:[], tips:[], steps:[], scenes:[], speakers:[]};
+  let scene = -1;
+  for(const raw of src.split(/\r?\n/)){
+    const s = raw.trim(); if(!s) continue;
+    if(s.startsWith('= ')){r.title=s.slice(2).trim();continue}
+    if(s.startsWith('>')){r.intro.push(s.slice(1).trim());continue}
+    if(s.startsWith('*')){r.tips.push(s.slice(1).trim());continue}
+    let st;
+    if(s.startsWith('#')){scene++;st={k:'scene',t:s.replace(/^#+\s*/,'')};r.scenes.push({name:st.t,start:r.steps.length})}
+    else if(/^(PING!\s*)+$/i.test(s)){st={k:'ping',t:s,n:(s.match(/PING/gi)||[]).length}}
+    else if(s.startsWith('(')){st={k:'dir',t:s};if(/musikk(en)?\s+starter/i.test(s))st.cue='music';else if(/musikk(en)?\s+stopper/i.test(s))st.cue='stop';if(/BLACKOUT/.test(s))st.cue='black'}
+    else{const m=s.match(/^([A-ZÆØÅÉ][A-ZÆØÅÉ .()\-]{0,40}):\s*(.*)$/);if(m){st={k:'say',who:m[1].trim(),t:m[2]};for(const w of parts(st.who))if(w!=='ALLE'&&!r.speakers.includes(w))r.speakers.push(w)}else st={k:'dir',t:s}}
+    st.sc=Math.max(scene,0);r.steps.push(st);
+  }
+  return r;
+}
+const parts=w=>w.split(/\s+(?:OG|&)\s+|\s*,\s*/).map(x=>x.trim()).filter(Boolean);
+const speaks=(who,r)=>!!r&&(who==='ALLE'||parts(who).includes(r));
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const actor=()=>'';
+
+function renderScript(){
+  S = parse(text);
+  $('title').textContent = S.title || 'Manus';
+  $('about').innerHTML = `<summary>Om stykket og rollene</summary>${S.intro.map(x=>`<p>${esc(x)}</p>`).join('')}`;
+  $('about').hidden = !S.intro.length;
+  $('lines').innerHTML = S.steps.map((st,i)=>{
+    const who = st.k==='say'?`<div class="who">${esc(st.who)}${actor(st.who)?`<em>${esc(actor(st.who))}</em>`:''}</div>`:(st.k==='scene'?'':'<div class="who"></div>');
+    const t = st.k==='ping'?`<span>${esc(st.t)}</span>`:esc(st.t);
+    return `<div class="l ${st.k}" data-i="${i}" id="l${i}">${who}<div class="txt">${t}</div></div>`}).join('');
+  $('tips').innerHTML = S.tips.length?`<summary>Praktiske sceneinstruksjoner</summary><ul>${S.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+  $('tips').hidden = !S.tips.length;
+  $('strip').innerHTML = S.scenes.map((sc,k)=>`<button data-s="${k}" title="${esc(sc.name)}" aria-label="${esc(sc.name)}"><i></i><span>${esc(sc.name.replace(/^SCENE\s*\d+\s*[–-]\s*/i,(m)=>m.trim().replace(/\s*[–-]$/,'')+': '))}</span></button>`).join('');
+  $('role').innerHTML='<option value="">Min rolle …</option>'+S.speakers.map(w=>`<option value="${esc(w)}"${w===role?' selected':''}>${esc(w)}${actor(w)?' – '+esc(actor(w)):''}</option>`).join('');
+  markRole(); applyPos(false);
+}
+function markRole(){const has=!!role&&S.speakers.includes(role);document.querySelectorAll('.l.say').forEach(el=>{const w=S.steps[+el.dataset.i].who;el.classList.toggle('mine',has&&speaks(w,role))});renderNext()}
+
+function renderNext(){
+  const c=$('nextChip');if(!S){c.textContent='';return}
+  const cur=S.steps[pos.i];let nx=null;
+  for(let k=pos.i+1;k<S.steps.length;k++)if(S.steps[k].k==='say'){nx=S.steps[k];break}
+  const isMe=w=>role&&S.speakers.includes(role)&&speaks(w,role);
+  const nm=w=>w+(actor(w)?' ('+actor(w)+')':'');
+  if(cur&&cur.k==='say'&&isMe(cur.who)){c.className='chip now';c.textContent='Din replikk nå'}
+  else if(nx&&isMe(nx.who)){c.className='chip me';c.textContent='Du er neste'}
+  else if(nx){c.className='chip';c.textContent='Neste: '+nm(nx.who)}
+  else{c.className='';c.textContent=''}
+}
+
+function applyPos(scroll=true){
+  if(!S) return;
+  const n=S.steps.length; pos.i=Math.max(0,Math.min(pos.i,n-1));
+  document.querySelectorAll('.l').forEach(el=>{const i=+el.dataset.i;el.classList.toggle('cur',i===pos.i);el.classList.toggle('past',i<pos.i)});
+  const sc=S.steps[pos.i]?.sc??0;
+  $('sceneNow').textContent=S.scenes[sc]?S.scenes[sc].name:'';
+  document.querySelectorAll('.strip button').forEach((b,k)=>{const a=S.scenes[k].start,e=(S.scenes[k+1]?.start??n);const f=pos.i>=e?1:pos.i<a?0:(pos.i-a+1)/(e-a);b.querySelector('i').style.width=(f*100)+'%';b.classList.toggle('cur',k===sc);b.classList.toggle('done',f===1)});
+  $('black').classList.toggle('show',!!pos.black);
+  $('blackBtn').classList.toggle('on',!!pos.black);
+  $('musicBtn').classList.toggle('on',!!pos.music);
+  $('count').textContent=(pos.i+1)+' / '+n;
+  renderNext();
+  if(scroll&&following) scrollToCur();
+}
+function scrollToCur(){const el=$('l'+pos.i);if(!el)return;lastAuto=Date.now();el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+
+/* ---------- sound ---------- */
+let ac=null, unlocked=false, bus=null, synth=null, playing=false;
+const media={ping:null,music:null}, mediaKey={ping:'',music:''};
+function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
+function unlock(){if(unlocked)return;unlocked=true;ctx();for(const k in media){const a=media[k];if(a){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}}updUnlock()}
+function canPlay(type){return unlocked&&(ctrl||cfg.sound?.[type]==='all')}
+function tone(f,t0,d,g,type,dest){const a=ctx();if(!a)return;const o=a.createOscillator(),v=a.createGain();o.type=type||'sine';o.frequency.value=f;v.gain.setValueAtTime(0,t0);v.gain.linearRampToValueAtTime(g,t0+.008);v.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(v).connect(dest||a.destination);o.start(t0);o.stop(t0+d+.05)}
+function ping(times=1){
+  if(!canPlay('ping'))return;
+  const el=media.ping;
+  if(el){let k=0;const one=()=>{el.currentTime=0;el.play().catch(()=>{});if(++k<times)setTimeout(one,700)};one();return}
+  const a=ctx();if(!a)return;let t=a.currentTime+.02;
+  for(let k=0;k<times;k++){tone(784,t,.18,.3);tone(1175,t+.09,.45,.3);t+=.7}
+}
+const MEL=[[659,1],[659,1],[880,2],[784,1],[740,1],[784,2],[659,1],[587,1],[523,2],[587,1],[659,1],[587,3]];
+function startSynth(){stopSynth();const a=ctx();if(!a)return;bus=a.createGain();bus.connect(a.destination);const B=bus;let t=a.currentTime+.05;const beat=.42;const loop=()=>{for(const[f,b]of MEL){tone(f,t,b*beat*1.6,.16,'triangle',B);t+=b*beat}};loop();synth=setInterval(()=>{if(t-a.currentTime<4)loop()},1000)}
+function stopSynth(){if(synth){clearInterval(synth);synth=null}if(bus){try{bus.disconnect()}catch(e){}bus=null}}
+function music(on){
+  if(on&&playing)return;
+  playing=false;stopSynth();if(media.music)media.music.pause();
+  if(!on||!canPlay('music'))return;
+  playing=true;
+  if(media.music){media.music.currentTime=0;media.music.play().catch(()=>{})}else startSynth();
+}
+function updUnlock(){$('unlock').hidden=unlocked||ctrl||!(cfg.sound?.ping==='all'||cfg.sound?.music==='all')}
+
+/* shared audio files: assets if allowed, otherwise chunks in db */
+async function loadAudio(kind){
+  const a=cfg.audio?.[kind];const key=a?JSON.stringify(a):'';
+  if(key===mediaKey[kind])return;mediaKey[kind]=key;
+  if(media[kind]){media[kind].pause();media[kind]=null}
+  if(!a)return;
+  let url=null;
+  try{
+    if(a.asset)url='/_blob/'+encodeURIComponent(a.asset);
+    else if(a.chunks&&db){const parts=[];for(let k=0;k<a.chunks;k++){const s=await db.doc(`audio/${a.key}-${k}`).get();if(!s.exists)throw 0;parts.push(s.data().b)}
+      const bin=atob(parts.join(''));const u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);url=URL.createObjectURL(new Blob([u],{type:a.type||'audio/mpeg'}))}
+  }catch(e){url=null}
+  if(!url||mediaKey[kind]!==key)return;
+  const el=new Audio(url);el.preload='auto';el.loop=kind==='music';media[kind]=el;
+  if(kind==='music'&&playing){playing=false;music(true)}
+}
+async function retry(fn){for(let a=0;;a++){try{return await fn()}catch(e){if(a<5&&e&&(e.code==='resource_exhausted'||e.code==='unavailable')){await new Promise(r=>setTimeout(r,900*(a+1)+Math.random()*400));continue}throw e}}}
+async function uploadAudio(kind,file,prog){
+  if(file.size>15*1024*1024)throw new Error('Filen er over 15 MB.');
+  if(assets){try{const r=await assets.upload(file);if(r&&r.id)return{asset:r.id,name:file.name}}catch(e){}}
+  if(!db)throw new Error('Ikke tilkoblet.');
+  if(file.size>6*1024*1024)throw new Error('Filen er for stor (maks 6 MB). Lagre en kortere eller mer komprimert mp3.');
+  const buf=new Uint8Array(await file.arrayBuffer());let b64='';for(let k=0;k<buf.length;k+=0x8000)b64+=String.fromCharCode.apply(null,buf.subarray(k,k+0x8000));b64=btoa(b64);
+  const key=kind+'-'+Date.now().toString(36), size=180000, n=Math.ceil(b64.length/size);
+  for(let k=0;k<n;k++){if(prog)prog(k,n);await retry(()=>db.doc(`audio/${key}-${k}`).set({b:b64.slice(k*size,(k+1)*size)}))}
+  return{key,chunks:n,type:file.type||'audio/mpeg',name:file.name};
+}
+
+/* ---------- sync ---------- */
+let writing=false, pending=null;
+async function flush(){if(writing||!stateRef)return;writing=true;while(pending){const s=pending;pending=null;try{await stateRef.set(s)}catch(e){if(e&&e.code==='invalid_argument'){canWrite=false;setStatus()}}}writing=false}
+function push(){seq++;const msg={i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()};if(room){room.emit('pos',msg).catch(()=>{});room.presence({nar:msg}).catch(()=>{})}if(stateRef&&canWrite){pending=msg;flush()}}
+function effects(prev,next){
+  const st=S&&S.steps[next.i];
+  if(next.i===prev.i+1&&st&&st.k==='ping')ping(st.n||1);
+  if((next.pg||0)>(prev.pg||0))ping(1);
+  if(!!next.music!==!!prev.music)music(!!next.music);
+}
+function musicAt(i){let m=false;for(let k=0;k<=i&&k<S.steps.length;k++){const c=S.steps[k].cue;if(c==='music')m=true;else if(c==='stop'||c==='black')m=false;if(S.steps[k].k==='scene')m=false}return m}
+function go(i,o={}){
+  if(!S)return;const prev={...pos};const ni=Math.max(0,Math.min(i,S.steps.length-1));const st=S.steps[ni];
+  let mus=pos.music, blk=pos.black;
+  if(ni===prev.i+1&&st){if(st.cue==='music')mus=true;if(st.cue==='stop'||st.cue==='black')mus=false;if(st.cue==='black')blk=true}
+  else if(ni!==prev.i){mus=musicAt(ni);blk=st&&st.cue==='black'}
+  if('black' in o)blk=o.black;if('music' in o)mus=o.music;
+  pos={i:ni,black:blk,music:mus,pg:(pos.pg||0)+(o.ping?1:0)};
+  following=true;$('follow').hidden=true;
+  effects(prev,pos);applyPos();push();
+}
+function remote(p){
+  if(!p||typeof p.i!=='number')return;
+  if(ctrl&&(writing||pending))return;
+  const ps=+p.seq||0;if(ps&&ps<seq&&seq-ps<50)return;if(ps)seq=ps;
+  const prev={...pos};const next={i:p.i,black:!!p.black,music:!!p.music,pg:+p.pg||0};
+  if(prev.i===next.i&&prev.black===next.black&&prev.music===next.music&&prev.pg===next.pg)return;
+  pos=next;
+  if(gotRemote)effects(prev,next);else if(next.music)music(true);
+  gotRemote=true;applyPos();
+}
+let roomOn=false, connTried=false;
+function setStatus(){
+  const out=connTried&&!db;
+  document.body.classList.toggle('out',out);
+  $('dot').classList.toggle('live',(!!db&&live)||roomOn);
+  const shares=(!!db&&canWrite)||roomOn;
+  let s=!connTried?'Kobler til …':out?(noCfg?'Ikke koblet til database':'Ingen kontakt – følger ikke forteller'):ctrl?(shares?'Du styrer – de andre følger deg':'Du styrer bare din egen skjerm'):'Følger forteller';
+  if(db&&!canWrite&&!ctrl)s+=' · lagring avvist';
+  $('status').textContent=s;
+  const ow=$('outWarn');ow.hidden=!out;
+  if(out)ow.textContent=noCfg?'Siden er ikke koblet til en database ennå (config.js mangler Firebase-oppsett). Manuset vises, men følger ikke forteller.':'Får ikke kontakt med serveren, så skjermen din følger ikke forteller. Sjekk nettet og last siden på nytt.';
+  const dw=$('deckWarn');const bad=ctrl&&connTried&&!shares;dw.hidden=!bad;
+  if(bad)dw.textContent=noCfg?'De andre ser IKKE det du gjør: siden er ikke koblet til en database ennå (se README).':!db?'De andre ser IKKE det du gjør: ingen kontakt med serveren. Sjekk nettet og last siden på nytt.':'De andre ser IKKE det du gjør: serveren avviste lagringen. Sjekk Firestore-reglene.';
+  updUnlock();
+}
+
+let lastSaved=0;
+function applyScript(s){if(!s||!s.exists)return;const d=s.data()||{};if(typeof d.t==='number')lastSaved=Math.max(lastSaved,d.t);if(typeof d.text==='string'&&d.text!==text){text=d.text;renderScript()}}
+function applyCfg(s){if(!s||!s.exists)return;const d=s.data()||{};const nc={cast:{...(d.cast||{})},sound:{...DEFCFG.sound,...(d.sound||{})},audio:{...(d.audio||{})}};if(JSON.stringify(nc)===JSON.stringify(cfg))return;cfg=nc;renderScript();updUnlock();if(playing&&!canPlay('music'))music(false);loadAudio('ping');loadAudio('music')}
+let refreshing=false;
+async function refreshShared(){if(!scriptRef||refreshing)return;refreshing=true;try{const [a,b]=await Promise.all([scriptRef.get(),cfgRef.get()]);applyScript(a);applyCfg(b)}catch(e){}refreshing=false}
+let mayWrite=null, lastNar=0;
+let noCfg=false;
+async function fbConnect(){
+  const c=window.FIREBASE_CONFIG;if(!c||!c.projectId){noCfg=true;return null}
+  try{
+    const V='https://www.gstatic.com/firebasejs/11.0.2/';
+    const A=await import(V+'firebase-app.js'), F=await import(V+'firebase-firestore.js');
+    const fs=F.getFirestore(A.initializeApp(c));
+    const werr=e=>{const k=String(e&&e.code||'').replace(/-/g,'_');return{code:k==='permission_denied'?'invalid_argument':k,message:e&&e.message}};
+    const snap=x=>({exists:x.exists(),data:()=>x.data(),metadata:x.metadata});
+    const call=async p=>{try{return await p}catch(e){throw werr(e)}};
+    return{doc(path){const r=F.doc(fs,path);return{
+      onSnapshot:(cb,err)=>F.onSnapshot(r,{includeMetadataChanges:true},x=>cb(snap(x)),e=>err&&err(werr(e))),
+      set:d=>call(F.setDoc(r,d)),get:async()=>snap(await call(F.getDoc(r))),delete:()=>call(F.deleteDoc(r))}}};
+  }catch(e){console.error(e);return null}
+}
+async function connect(){
+  db=await fbConnect();room=null;assets=null;
+  if(room)try{
+    room.on('pos',m=>{if(m&&!m.sameTab)remote(m.data)},()=>{roomOn=false;setStatus()});
+    room.onConnection(c=>{roomOn=!!c;setStatus()},()=>{roomOn=false;setStatus()});
+    room.onPeers(ch=>{let best=null;for(const p of ch.peers){const n=p.presence&&p.presence.nar;if(p.sameTab||!n||typeof n.i!=='number')continue;if(!best||(+n.t||0)>(+best.t||0))best=n}
+      if(best&&(+best.t||0)>lastNar){lastNar=+best.t||0;remote(best)}},()=>{});
+  }catch(e){room=null}
+  connTried=true;
+  if(!db){setStatus();return}
+  stateRef=db.doc('show/state');scriptRef=db.doc('show/script');cfgRef=db.doc('show/settings');
+  const stale=setTimeout(()=>{$('status').textContent='Får ikke kontakt ennå – posisjonen kan være utdatert'},10000);
+  stateRef.onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(stale);live=true;setStatus()}if(s.exists&&!s.metadata.hasPendingWrites)remote(s.data())},()=>{clearTimeout(stale);live=false;setStatus()});
+  scriptRef.onSnapshot(applyScript,()=>{});
+  cfgRef.onSnapshot(applyCfg,()=>{});
+  if(room)try{room.on('sync',()=>refreshShared())}catch(e){}
+  addEventListener('focus',()=>refreshShared());
+  setStatus();
+}
+
+/* ---------- UI ---------- */
+function setCtrl(on){ctrl=on;store.set('ctrl',on?'1':'0');$('ctrlBtn').classList.toggle('on',on);$('ctrlBtn').setAttribute('aria-pressed',on);$('ctrlBtn').textContent=on?'Forteller ✓':'Jeg er forteller';$('deck').hidden=!on||!$('editView').hidden;$('view').classList.toggle('ctrl',on);if(!on&&cfg.sound.music!=='all')music(false);if(!on&&room)room.presence({nar:null}).catch(()=>{});else if(on&&room&&connTried)room.presence({nar:{i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()}}).catch(()=>{});setStatus()}
+
+document.addEventListener('pointerdown',unlock,{capture:true});
+document.addEventListener('keydown',unlock,{capture:true});
+$('unlock').onclick=()=>{unlock();ping(1)};
+$('ctrlBtn').onclick=()=>setCtrl(!ctrl);
+$('role').onchange=e=>{role=e.target.value;store.set('role',role);markRole()};
+$('deck').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTimeout(()=>b.blur(),0)});
+$('next').onclick=()=>go(pos.i+1);
+$('prev').onclick=()=>go(pos.i-1);
+$('pingNow').onclick=()=>go(pos.i,{ping:true});
+$('musicBtn').onclick=()=>go(pos.i,{music:!pos.music});
+$('blackBtn').onclick=()=>go(pos.i,{black:!pos.black});
+$('sceneRestart').onclick=()=>{if(!S||!S.scenes.length)return;const sc=S.steps[pos.i]?.sc??0;go(S.scenes[sc].start,{black:false,music:false})};
+let rs=0;$('restart').onclick=()=>{const b=$('restart');if(!rs){b.textContent='Sikker? Trykk igjen';b.classList.add('on');rs=setTimeout(()=>{rs=0;b.textContent='Start på nytt';b.classList.remove('on')},3000);return}clearTimeout(rs);rs=0;b.textContent='Start på nytt';b.classList.remove('on');go(0,{black:false,music:false})};
+$('black').onclick=()=>{if(ctrl)go(pos.i,{black:false})};
+$('lines').onclick=e=>{if(!ctrl)return;const el=e.target.closest('.l');if(el)go(+el.dataset.i)};
+$('strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.s;if(ctrl)go(S.scenes[k].start);else{following=false;$('follow').hidden=false;$('l'+S.scenes[k].start)?.scrollIntoView({block:'start'})}};
+$('follow').onclick=()=>{following=true;$('follow').hidden=true;scrollToCur()};
+addEventListener('scroll',()=>{if(Date.now()-lastAuto<2500||!$('editView').hidden)return;const el=$('l'+pos.i);if(!el)return;const r=el.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight){following=false;$('follow').hidden=false}},{passive:true});
+addEventListener('keydown',e=>{if(!ctrl||!$('editView').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.target.tagName==='BUTTON'&&/^( |ArrowRight|ArrowLeft|PageUp|PageDown)$/.test(e.key))e.target.blur();if(e.key===' '||e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(pos.i+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(pos.i-1)}});
+
+/* ---------- edit ---------- */
+let draft=null;
+function castRows(){
+  const roles=parse($('src').value).speakers;
+  $('cast').innerHTML=roles.map((w,k)=>`<input class="in" id="c${k}" aria-label="Rolle ${esc(w)}" data-role="${esc(w)}" value="${esc(w)}">`).join('')||'<p class="msg">Ingen roller funnet i manuset.</p>';
+}
+function audioRow(kind,label){
+  const a=draft.audio[kind];
+  return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':'Ingen fil – en innebygd reservelyd brukes'}</small></label>`;
+}
+function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;$('upl').innerHTML=audioRow('ping','PING-lydfil (f.eks. Teams-plinget)')+audioRow('music','Lucia-sang (f.eks. «Svart senker natten seg»)')}
+function msg(t,c){const m=$('saveMsg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
+function openEdit(on){
+  $('editView').hidden=!on;$('view').hidden=on;$('deck').hidden=on||!ctrl;$('editBtn').classList.toggle('on',on);
+  if(on){draft=JSON.parse(JSON.stringify(cfg));$('src').value=text;castRows();renderSnd();scrollTo(0,0);
+    if(!db)msg('Ingen kontakt med serveren – endringer kan ikke deles med de andre.','err');
+    else if(!canWrite)msg('Serveren avviser lagring. Sjekk Firestore-reglene.','err');
+    else msg(lastSaved?'Sist lagret kl. '+new Date(lastSaved).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'}):'');
+    $('save').disabled=!db||!canWrite}
+  else{applyPos()}
+}
+$('editBtn').onclick=()=>openEdit($('editView').hidden);
+$('cancel').onclick=()=>openEdit(false);
+let rt=0;$('src').oninput=()=>{clearTimeout(rt);rt=setTimeout(castRows,600)};
+$('cast').onchange=e=>{const old=e.target.dataset.role;if(old==null)return;const nw=e.target.value.trim().toUpperCase().replace(/\s+/g,' ');
+  if(!nw||nw===old){e.target.value=old;return}
+  if(nw==='ALLE'||parse($('src').value).speakers.includes(nw)){e.target.value=old;$('saveMsg').textContent=nw+' finnes allerede i manuset.';return}
+  if(!/^[A-ZÆØÅÉ][A-ZÆØÅÉ .()\-]{0,40}$/.test(nw)){e.target.value=old;$('saveMsg').textContent='Bruk bare bokstaver, mellomrom og bindestrek i navnet.';return}
+  const re=new RegExp('^(\\s*)'+old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(\\s*:)','gm');
+  $('src').value=$('src').value.replace(re,'$1'+nw+'$2').replace(/^(\s*)([A-ZÆØÅÉ][A-ZÆØÅÉ .()&,\-]{0,60})(\s*:)/gm,(m,a,w,c)=>/\s(OG|&)\s|,/.test(w)?a+w.split(/(\s+(?:OG|&)\s+|\s*,\s*)/).map(x=>x.trim()===old?nw:x).join('')+c:m);if(role===old){role=nw;store.set('role',role)}
+  castRows();$('saveMsg').textContent=old+' heter nå '+nw+'. Trykk «Lagre for alle».'};
+$('sndPing').onchange=e=>{draft.sound.ping=e.target.value};
+$('sndMusic').onchange=e=>{draft.sound.music=e.target.value};
+$('upl').onclick=e=>{const k=e.target.dataset.clear;if(k){e.preventDefault();delete draft.audio[k];renderSnd()}};
+$('upl').onchange=async e=>{const kind=e.target.dataset.up,f=e.target.files&&e.target.files[0];if(!kind||!f)return;
+  $('saveMsg').textContent='Laster opp '+f.name+' …';
+  try{draft.audio[kind]=await uploadAudio(kind,f,(k,n)=>{$('saveMsg').textContent='Laster opp '+f.name+' … '+Math.round(k/n*100)+' %'});$('saveMsg').textContent='Lastet opp. Trykk «Lagre for alle».';renderSnd()}
+  catch(err){$('saveMsg').textContent=err&&err.code==='invalid_argument'?'Opplasting feilet – serveren avviste den.':err&&err.code==='quota_exceeded'?'Lagringen er full.':(err&&err.message)||'Opplasting feilet – prøv igjen.'}};
+$('reset').onclick=()=>{$('src').value=ORIGINAL;castRows();$('saveMsg').textContent='Originalt manus lagt inn. Trykk «Lagre for alle».'};
+$('save').onclick=async()=>{
+  const v=$('src').value;const old={...(cfg.audio||{})};
+  const nc={cast:{},sound:{ping:draft.sound.ping==='all'?'all':'ctrl',music:draft.sound.music==='all'?'all':'ctrl'},audio:draft.audio};
+  if(!scriptRef){msg('Ikke tilkoblet – kan ikke lagre for alle.','err');return}
+  const btn=$('save');btn.disabled=true;msg('Lagrer …');
+  try{
+    const t=Date.now();
+    await retry(()=>scriptRef.set({text:v,t}));await retry(()=>cfgRef.set(nc));
+    const chk=await scriptRef.get();if(!chk.exists||chk.data().text!==v)throw {code:'unconfirmed'};
+    text=v;cfg=nc;lastSaved=t;renderScript();loadAudio('ping');loadAudio('music');updUnlock();
+    if(room)try{room.emit('sync',{t})}catch(e){}
+    msg('Lagret – alle skjermer oppdateres nå.','ok');setTimeout(()=>openEdit(false),900);
+    for(const k of ['ping','music']){const o=old[k];if(o&&o.chunks&&JSON.stringify(o)!==JSON.stringify(nc.audio[k]))for(let c=0;c<o.chunks;c++)db.doc(`audio/${o.key}-${c}`).delete().catch(()=>{})}
+  }catch(e){
+    if(e&&e.code==='invalid_argument'){canWrite=false;setStatus()}
+    msg(e&&e.code==='invalid_argument'?'Ikke lagret: serveren avviste lagringen. Sjekk Firestore-reglene.':e&&e.code==='quota_exceeded'?'Ikke lagret: lagringen er full.':'Ikke lagret – prøv igjen.','err');
+  }
+  btn.disabled=!canWrite;
+};
+
+renderScript();setCtrl(ctrl);connect();
+}
+</script>
+</body>
+</html>
