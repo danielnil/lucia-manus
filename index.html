@@ -520,7 +520,7 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-10b';
+const APP_VERSION = '2026-12-10c';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl',dun:'ctrl'},audio:{},musicOpt:{start:0,fadeAfter:8,bg:25}};
 
 let text = ORIGINAL, S = null;
@@ -620,6 +620,9 @@ function ping(times=1,key){
   if(key&&!claim(key))return;
   duck((times-1)*700+700,media.ping?400:0);
   const el=media.ping;
+  /* through WebAudio the ping can be boosted above 100 %: louder while music plays so it cuts through */
+  if(pingBuf&&el&&el.src===pingBufSrc&&ac&&ac.state==='running'){const g=ac.createGain();g.gain.value=playing?PING_BOOST:1;g.connect(ac.destination);
+    for(let k=0;k<times;k++){const src=ac.createBufferSource();src.buffer=pingBuf;src.connect(g);src.start(ac.currentTime+.01+k*.7)}return}
   if(el){let k=0;const one=()=>{el.currentTime=0;el.play().catch(()=>{});if(++k<times)setTimeout(one,700)};one();return}
   const a=ctx();if(!a)return;let t=a.currentTime+.02;
   for(let k=0;k<times;k++){tone(784,t,.18,.3);tone(1175,t+.09,.45,.3);t+=.7}
@@ -628,7 +631,11 @@ const MEL=[[659,1],[659,1],[880,2],[784,1],[740,1],[784,2],[659,1],[587,1],[523,
 function startSynth(){stopSynth();const a=ctx();if(!a)return;bus=a.createGain();bus.connect(a.destination);const B=bus;let t=a.currentTime+.05;const beat=.42;const loop=()=>{for(const[f,b]of MEL){tone(f,t,b*beat*1.6,.16,'triangle',B);t+=b*beat}};loop();synth=setInterval(()=>{if(t-a.currentTime<4)loop()},1000)}
 /* music that "glides into the background": full volume for fadeAfter s, then a 3 s fade down to bg % */
 const FADE_S=3;
-let duckUntil=0,duckFrom=0;const DUCK=.45;
+let duckUntil=0,duckFrom=0;const DUCK=.35;
+const PING_BOOST=2.5;let pingBuf=null,pingBufSrc='';
+async function decodePing(){const el=media.ping;if(!el||!el.src||el.src===pingBufSrc)return;const want=el.src;pingBufSrc=want;
+  try{const a=ctx();if(!a)return;const b=await (await fetch(want)).arrayBuffer();const buf=await a.decodeAudioData(b);if(media.ping&&media.ping.src===want)pingBuf=buf}catch(e){pingBuf=null;pingBufSrc=''}}
+setInterval(()=>{if(unlocked&&media.ping&&media.ping.src!==pingBufSrc)decodePing()},1500);
 function duck(ms,lead){const n=Date.now();if(n>duckUntil)duckFrom=n+lead;duckUntil=Math.max(duckUntil,n+lead+ms)}
 function duckF(){const n=Date.now();if(n<duckFrom)return 1;if(n<duckUntil)return DUCK+(1-DUCK)*Math.max(0,1-(n-duckFrom)/120);const a=(n-duckUntil)/700;return a>=1?1:DUCK+(1-DUCK)*a}
 function applyVol(){if(!playing)return;const v=musicVol();if(playEl&&Math.abs(playEl.volume-v)>.005)playEl.volume=v;if(bus)bus.gain.value=v}
