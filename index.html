@@ -521,7 +521,7 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-10d';
+const APP_VERSION = '2026-12-10e';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl',dun:'ctrl'},audio:{},musicOpt:{start:0,fadeAfter:8,bg:25}};
 
 let text = ORIGINAL, S = null;
@@ -613,11 +613,11 @@ function loadAll(){for(const k of ['ping','music','finale','dun'])loadAudio(k)}
 function finaleSeg(){if(!S||!pos.music)return false;const g=govCue(pos.i);return g>=0&&S.steps[g].cue==='finale'}
 function dun(key){if(!canPlay('dun'))return;if(key&&!claim(key))return;const el=media.dun;if(!el)return;duck((isFinite(el.duration)?el.duration:3)*1000,0);try{el.currentTime=0}catch(e){}el.play().catch(()=>{})}
 function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
-function unlock(){if(unlocked)return;unlocked=true;ctx();for(const k in media){const a=media[k];if(a){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}}updUnlock()}
+function unlock(){if(unlocked)return;unlocked=true;setTimeout(resumeMusic,300);ctx();for(const k in media){const a=media[k];if(a){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}}updUnlock()}
 function canPlay(type){return unlocked&&(ctrl||cfg.sound?.[type]==='all')}
 function tone(f,t0,d,g,type,dest){const a=ctx();if(!a)return;const o=a.createOscillator(),v=a.createGain();o.type=type||'sine';o.frequency.value=f;v.gain.setValueAtTime(0,t0);v.gain.linearRampToValueAtTime(g,t0+.008);v.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(v).connect(dest||a.destination);o.start(t0);o.stop(t0+d+.05)}
 /* several tabs on one PC: only the first one to react plays a given cue */
-function claim(k){try{const o=JSON.parse(localStorage.getItem('cue')||'{}');if(o.k===k&&Date.now()-o.t<3000)return false;localStorage.setItem('cue',JSON.stringify({k,t:Date.now()}))}catch(e){}return true}
+function claim(k){try{const o=JSON.parse(localStorage.getItem('cue')||'{}');if(o.k===k&&Date.now()-o.t<1500)return false;localStorage.setItem('cue',JSON.stringify({k,t:Date.now()}))}catch(e){}return true}
 function ping(times=1,key){
   if(!canPlay('ping'))return;
   if(key&&!claim(key))return;
@@ -651,11 +651,18 @@ function finaleLoop(){const g=S?govCue(pos.i):-1;const on=false&&pos.music&&!pos
   if(on&&!loopT)loopT=setInterval(()=>ping(1,'loop'+Math.floor(Date.now()/4000)),4000);
   else if(!on&&loopT){clearInterval(loopT);loopT=0}}
 function stopSynth(){if(synth){clearInterval(synth);synth=null}if(bus){try{bus.disconnect()}catch(e){}bus=null}}
+/* only one tab per PC plays the song: the playing tab keeps a heartbeat in localStorage */
+const TAB=Math.random().toString(36).slice(2);
+setInterval(()=>{if(playing&&playEl&&!playEl.paused)store.set('mOwner',JSON.stringify({id:TAB,t:Date.now()}))},1000);
+function otherTabPlays(){try{const o=JSON.parse(store.get('mOwner')||'{}');return !!o.id&&o.id!==TAB&&Date.now()-o.t<2500}catch(e){return false}}
+/* start the song if it should be playing here but is not (after reload, unlock, taking over as narrator, file loaded) */
+function resumeMusic(){if(pos.music&&!playing&&canPlay('music')&&!otherTabPlays())music(true,null,offsetOf(pos))}
 function music(on,key,at){
   if(on&&playing)return;
   playing=false;stopSynth();if(media.music)media.music.pause();if(media.finale)media.finale.pause();playEl=null;
   if(!on||!canPlay('music'))return;
   if(key&&!claim(key))return;
+  if(!key&&otherTabPlays())return;
   playing=true;
   const fin=finaleSeg()&&!!media.finale;
   const el=fin?media.finale:media.music;playEl=el;
@@ -703,7 +710,8 @@ async function loadAudio(kind){
   }catch(e){url=null}
   if(!url||mediaKey[kind]!==key)return;
   const el=new Audio(url);el.preload='auto';el.loop=kind==='music';media[kind]=el;
-  if((kind==='music'||kind==='finale')&&playing){playing=false;music(true,null,offsetOf(pos))}
+  if(kind==='music'||kind==='finale'){const need=finaleSeg()?'finale':'music';
+    if(playing&&kind===need&&playEl!==el){playing=false;music(true,null,offsetOf(pos))}else if(!playing)resumeMusic()}
 }
 async function retry(fn){for(let a=0;;a++){try{return await fn()}catch(e){if(a<5&&e&&(e.code==='resource_exhausted'||e.code==='unavailable')){await new Promise(r=>setTimeout(r,900*(a+1)+Math.random()*400));continue}throw e}}}
 async function uploadAudio(kind,file,prog){
@@ -721,10 +729,10 @@ async function uploadAudio(kind,file,prog){
 let writing=false, pending=null;
 async function flush(){if(writing||!stateRef)return;writing=true;while(pending){const s=pending;pending=null;try{await stateRef.set(s)}catch(e){if(e&&e.code==='invalid_argument'){canWrite=false;setStatus()}}}writing=false}
 function push(){seq++;const msg={i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,h:pos.h||{},ms:pos.ms??-1,mo:+pos.mo||0,mt:+pos.mt||0,seq,t:Date.now()};if(room){room.emit('pos',msg).catch(()=>{});room.presence({nar:msg}).catch(()=>{})}if(stateRef&&canWrite){pending=msg;flush()}}
-function effects(prev,next){
+function effects(prev,next,fromRemote){
   const st=S&&S.steps[next.i];
-  if(next.i===prev.i+1&&st&&st.k==='ping')ping(st.n||1,'p'+next.i);
-  if(next.i===prev.i+1&&st&&st.cue==='dun')dun('d'+next.i);
+  const span=fromRemote&&next.i>prev.i&&next.i-prev.i<=3?next.i-prev.i:(next.i===prev.i+1?1:0);
+  for(let k=next.i-span+1;k<=next.i&&span;k++){const x=S&&S.steps[k];if(!x)continue;if(x.k==='ping')ping(x.n||1,'p'+k);if(x.cue==='dun')dun('d'+k)}
   if((next.pg||0)>(prev.pg||0))ping(1,'g'+next.pg);
   const restart=!!next.music&&!!prev.music&&next.mt&&prev.mt&&next.mt!==prev.mt;
   finaleLoop();
@@ -754,7 +762,7 @@ function remote(p){
   const prev={...pos};const next={i:p.i,black:!!p.black,music:!!p.music,pg:+p.pg||0,h:(p.h&&typeof p.h==='object')?{...p.h}:{},ms:typeof p.ms==='number'?p.ms:-1,mo:+p.mo||0,mt:+p.mt||0};
   if(prev.i===next.i&&prev.black===next.black&&prev.music===next.music&&prev.pg===next.pg&&prev.mt===next.mt&&JSON.stringify(prev.h||{})===JSON.stringify(next.h))return;
   pos=next;
-  if(gotRemote)effects(prev,next);else if(next.music)music(true,null,offsetOf(next));
+  if(gotRemote)effects(prev,next,true);else if(next.music)music(true,null,offsetOf(next));
   gotRemote=true;applyPos();
 }
 let roomOn=false, connTried=false;
@@ -820,7 +828,7 @@ async function connect(){
 }
 
 /* ---------- UI ---------- */
-function setCtrl(on){ctrl=on;store.set('ctrl',on?'1':'0');$('ctrlBtn').classList.toggle('on',on);$('ctrlBtn').setAttribute('aria-pressed',on);$('ctrlBtn').textContent=on?'Forteller ✓':'Jeg er forteller';$('deck').hidden=!on||!$('editView').hidden;loadAll();$('view').classList.toggle('ctrl',on);if(!on&&cfg.sound.music!=='all')music(false);if(!on&&room)room.presence({nar:null}).catch(()=>{});else if(on&&room&&connTried)room.presence({nar:{i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()}}).catch(()=>{});setStatus()}
+function setCtrl(on){ctrl=on;store.set('ctrl',on?'1':'0');$('ctrlBtn').classList.toggle('on',on);$('ctrlBtn').setAttribute('aria-pressed',on);$('ctrlBtn').textContent=on?'Forteller ✓':'Jeg er forteller';$('deck').hidden=!on||!$('editView').hidden;loadAll();if(on)setTimeout(resumeMusic,0);$('view').classList.toggle('ctrl',on);if(!on&&cfg.sound.music!=='all')music(false);if(!on&&room)room.presence({nar:null}).catch(()=>{});else if(on&&room&&connTried)room.presence({nar:{i:pos.i,black:!!pos.black,music:!!pos.music,pg:pos.pg||0,seq,t:Date.now()}}).catch(()=>{});setStatus()}
 
 document.addEventListener('pointerdown',unlock,{capture:true});
 document.addEventListener('keydown',unlock,{capture:true});
@@ -843,7 +851,7 @@ let backT=0;addEventListener('scroll',()=>{if(Date.now()-lastAuto<1500||!$('edit
 addEventListener('keydown',e=>{if(!ctrl||!$('editView').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.target.tagName==='BUTTON'&&/^( |ArrowRight|ArrowLeft|PageUp|PageDown)$/.test(e.key))e.target.blur();if(e.key===' '||e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(pos.i+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(pos.i-1)}});
 
 /* ---------- edit ---------- */
-let draft=null;
+let draft=null, editBase='';
 function castRows(){
   const roles=parse($('src').value).speakers;
   $('cast').innerHTML=roles.map((w,k)=>`<input class="in" id="c${k}" aria-label="Rolle ${esc(w)}" data-role="${esc(w)}" value="${esc(w)}">`).join('')||'<p class="msg">Ingen roller funnet i manuset.</p>';
@@ -856,7 +864,7 @@ function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=dra
 function msg(t,c){const m=$('saveMsg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
 function openEdit(on){
   $('editView').hidden=!on;$('view').hidden=on;$('deck').hidden=on||!ctrl;$('editBtn').classList.toggle('on',on);
-  if(on){draft=JSON.parse(JSON.stringify(cfg));$('src').value=text;castRows();renderSnd();scrollTo(0,0);
+  if(on){draft=JSON.parse(JSON.stringify(cfg));editBase=text;$('src').value=text;castRows();renderSnd();scrollTo(0,0);
     if(!db)msg('Ingen kontakt med serveren – endringer kan ikke deles med de andre.','err');
     else if(!canWrite)msg('Serveren avviser lagring. Sjekk Firestore-reglene.','err');
     else msg(lastSaved?'Sist lagret kl. '+new Date(lastSaved).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'}):'');
@@ -887,13 +895,16 @@ $('save').onclick=async()=>{
   if(!scriptRef){msg('Ikke tilkoblet – kan ikke lagre for alle.','err');return}
   const btn=$('save');btn.disabled=true;msg('Lagrer …');
   try{
+    const cur=await scriptRef.get();
+    if(cur.exists&&typeof cur.data().text==='string'&&cur.data().text!==editBase&&cur.data().text!==v){
+      msg('Ikke lagret: noen andre har lagret manuset mens du redigerte. Kopier endringene dine, trykk Avbryt og åpne Rediger på nytt.','err');btn.disabled=false;return}
     const t=Date.now();
     await retry(()=>scriptRef.set({text:v,t}));await retry(()=>cfgRef.set(nc));
     const chk=await scriptRef.get();if(!chk.exists||chk.data().text!==v)throw {code:'unconfirmed'};
     text=v;cfg=nc;lastSaved=t;renderScript();loadAll();updUnlock();
     if(room)try{room.emit('sync',{t})}catch(e){}
     msg('Lagret – alle skjermer oppdateres nå.','ok');setTimeout(()=>openEdit(false),900);
-    for(const k of ['ping','music']){const o=old[k];if(o&&o.chunks&&JSON.stringify(o)!==JSON.stringify(nc.audio[k]))for(let c=0;c<o.chunks;c++)db.doc(`audio/${o.key}-${c}`).delete().catch(()=>{})}
+    for(const k of ['ping','music','finale','dun']){const o=old[k];if(o&&o.chunks&&JSON.stringify(o)!==JSON.stringify(nc.audio[k]))for(let c=0;c<o.chunks;c++)db.doc(`audio/${o.key}-${c}`).delete().catch(()=>{})}
   }catch(e){
     if(e&&e.code==='invalid_argument'){canWrite=false;setStatus()}
     msg(e&&e.code==='invalid_argument'?'Ikke lagret: serveren avviste lagringen. Sjekk Firestore-reglene.':e&&e.code==='quota_exceeded'?'Ikke lagret: lagringen er full.':'Ikke lagret – prøv igjen.','err');
