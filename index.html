@@ -509,8 +509,9 @@ OLENA: Enig.
 (De fortsetter å gå.)
 FORTELLER: Og slik senket julefreden seg over SD Worx i Trondheim ...
 PING! PING!
+(Musikken stopper. Stille.)
 KAROLINE: ... i cirka fire sekunder.
-(BLACKOUT. Pling-Luciasangen starter.)
+(Pling-Luciasangen starter.)
 * Hold tempoet høyt og pausene tydelige. De lengste pausene skal komme etter de mest absurde replikkene.
 * Bruk samme PING-lyd hver gang. Etter hvert blir lyden en vits i seg selv.
 * I scene 7 bør alle rope replikkene samtidig, før Lars Bjørnar tar en lang og rolig pause.
@@ -520,7 +521,7 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-10c';
+const APP_VERSION = '2026-12-10d';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl',dun:'ctrl'},audio:{},musicOpt:{start:0,fadeAfter:8,bg:25}};
 
 let text = ORIGINAL, S = null;
@@ -544,12 +545,14 @@ function parse(src){
     else if(s.startsWith('(')){st={k:'dir',t:s};if(/musikk(en)?\s+starter/i.test(s)){st.cue='music';if(/bakgrunn/i.test(s))st.fade=true}else if(/musikk(en)?\s+stopper/i.test(s))st.cue='stop';if(/BLACKOUT/.test(s))st.blk=true;if(/pling-?lucia/i.test(s))st.cue='finale';else if(st.blk&&!st.cue)st.cue='black';if(!st.cue&&/DUN\s+DUN/i.test(s))st.cue='dun';if(!st.cue&&/samtidig/i.test(s))st.sim=true}
     else{const m=s.match(/^([A-ZÆØÅÉ][A-ZÆØÅÉ .()\-]{0,40}):\s*(.*)$/);if(m){st={k:'say',who:m[1].trim(),t:m[2]};for(const w of parts(st.who))if(w!=='ALLE'&&!r.speakers.includes(w))r.speakers.push(w);
         const last=r.steps[r.steps.length-1];
-        if(last&&(last.k==='group'||(last.k==='dir'&&last.sim))){if(last.k==='dir'){last.k='group';last.items=[]}last.items.push({who:st.who,t:st.t});last.who=last.items.map(x=>x.who).join(', ');continue}}
+        if(last&&(last.k==='group'||(last.k==='dir'&&last.sim))&&simOk(last.t,st.who)){if(last.k==='dir'){last.k='group';last.items=[]}last.items.push({who:st.who,t:st.t});last.who=last.items.map(x=>x.who).join(', ');continue}}
       else st={k:'dir',t:s}}
     st.sc=Math.max(scene,0);r.steps.push(st);
   }
   return r;
 }
+/* a "samtidig" direction only gathers lines from the people it names (or everyone if it says "alle") */
+const simOk=(d,w)=>/(^|[^a-zæøå])alle([^a-zæøå]|$)/i.test(d)||parts(w).every(x=>d.toUpperCase().includes(x.toUpperCase()));
 const parts=w=>w.split(/\s+(?:OG|&)\s+|\s*,\s*/).map(x=>x.trim()).filter(Boolean);
 const speaks=(who,r)=>!!r&&(who==='ALLE'||parts(who).includes(r));
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
