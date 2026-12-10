@@ -510,7 +510,7 @@ OLENA: Enig.
 FORTELLER: Og slik senket julefreden seg over SD Worx i Trondheim ...
 PING! PING!
 KAROLINE: ... i cirka fire sekunder.
-(BLACKOUT.)
+(BLACKOUT. Pling-Luciasangen starter.)
 * Hold tempoet høyt og pausene tydelige. De lengste pausene skal komme etter de mest absurde replikkene.
 * Bruk samme PING-lyd hver gang. Etter hvert blir lyden en vits i seg selv.
 * I scene 7 bør alle rope replikkene samtidig, før Lars Bjørnar tar en lang og rolig pause.
@@ -520,7 +520,7 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-10a';
+const APP_VERSION = '2026-12-10b';
 const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl',dun:'ctrl'},audio:{},musicOpt:{start:0,fadeAfter:8,bg:25}};
 
 let text = ORIGINAL, S = null;
@@ -541,7 +541,7 @@ function parse(src){
     let st;
     if(s.startsWith('#')){scene++;st={k:'scene',t:s.replace(/^#+\s*/,'')};r.scenes.push({name:st.t,start:r.steps.length})}
     else if(/^(PING!\s*)+$/i.test(s)){st={k:'ping',t:s,n:(s.match(/PING/gi)||[]).length}}
-    else if(s.startsWith('(')){st={k:'dir',t:s};if(/musikk(en)?\s+starter/i.test(s)){st.cue='music';if(/bakgrunn/i.test(s))st.fade=true}else if(/musikk(en)?\s+stopper/i.test(s))st.cue='stop';if(/BLACKOUT/.test(s))st.cue='black';if(!st.cue&&/DUN\s+DUN/i.test(s))st.cue='dun';if(!st.cue&&/samtidig/i.test(s))st.sim=true}
+    else if(s.startsWith('(')){st={k:'dir',t:s};if(/musikk(en)?\s+starter/i.test(s)){st.cue='music';if(/bakgrunn/i.test(s))st.fade=true}else if(/musikk(en)?\s+stopper/i.test(s))st.cue='stop';if(/BLACKOUT/.test(s))st.blk=true;if(/pling-?lucia/i.test(s))st.cue='finale';else if(st.blk&&!st.cue)st.cue='black';if(!st.cue&&/DUN\s+DUN/i.test(s))st.cue='dun';if(!st.cue&&/samtidig/i.test(s))st.sim=true}
     else{const m=s.match(/^([A-ZÆØÅÉ][A-ZÆØÅÉ .()\-]{0,40}):\s*(.*)$/);if(m){st={k:'say',who:m[1].trim(),t:m[2]};for(const w of parts(st.who))if(w!=='ALLE'&&!r.speakers.includes(w))r.speakers.push(w);
         const last=r.steps[r.steps.length-1];
         if(last&&(last.k==='group'||(last.k==='dir'&&last.sim))){if(last.k==='dir'){last.k='group';last.items=[]}last.items.push({who:st.who,t:st.t});last.who=last.items.map(x=>x.who).join(', ');continue}}
@@ -607,8 +607,8 @@ let ac=null, unlocked=false, bus=null, synth=null, playing=false;
 const media={ping:null,music:null,finale:null,dun:null}, mediaKey={ping:null,music:'',finale:'',dun:''};let playEl=null;
 function loadAll(){for(const k of ['ping','music','finale','dun'])loadAudio(k)}
 /* the last music cue uses the finale variant of the song when one is uploaded */
-function finaleSeg(){if(!S||!pos.music)return false;const L=lastMusicCue();return L>=0&&govCue(pos.i)===L}
-function dun(key){if(!canPlay('dun'))return;if(key&&!claim(key))return;const el=media.dun;if(!el)return;duckUntil=Date.now()+((isFinite(el.duration)?el.duration:3)*1000)+300;applyVol();try{el.currentTime=0}catch(e){}el.play().catch(()=>{})}
+function finaleSeg(){if(!S||!pos.music)return false;const g=govCue(pos.i);return g>=0&&S.steps[g].cue==='finale'}
+function dun(key){if(!canPlay('dun'))return;if(key&&!claim(key))return;const el=media.dun;if(!el)return;duck((isFinite(el.duration)?el.duration:3)*1000,0);try{el.currentTime=0}catch(e){}el.play().catch(()=>{})}
 function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
 function unlock(){if(unlocked)return;unlocked=true;ctx();for(const k in media){const a=media[k];if(a){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}}updUnlock()}
 function canPlay(type){return unlocked&&(ctrl||cfg.sound?.[type]==='all')}
@@ -618,7 +618,7 @@ function claim(k){try{const o=JSON.parse(localStorage.getItem('cue')||'{}');if(o
 function ping(times=1,key){
   if(!canPlay('ping'))return;
   if(key&&!claim(key))return;
-  duckUntil=Date.now()+times*700+1200;applyVol();
+  duck((times-1)*700+700,media.ping?400:0);
   const el=media.ping;
   if(el){let k=0;const one=()=>{el.currentTime=0;el.play().catch(()=>{});if(++k<times)setTimeout(one,700)};one();return}
   const a=ctx();if(!a)return;let t=a.currentTime+.02;
@@ -628,14 +628,16 @@ const MEL=[[659,1],[659,1],[880,2],[784,1],[740,1],[784,2],[659,1],[587,1],[523,
 function startSynth(){stopSynth();const a=ctx();if(!a)return;bus=a.createGain();bus.connect(a.destination);const B=bus;let t=a.currentTime+.05;const beat=.42;const loop=()=>{for(const[f,b]of MEL){tone(f,t,b*beat*1.6,.16,'triangle',B);t+=b*beat}};loop();synth=setInterval(()=>{if(t-a.currentTime<4)loop()},1000)}
 /* music that "glides into the background": full volume for fadeAfter s, then a 3 s fade down to bg % */
 const FADE_S=3;
-let duckUntil=0;const DUCK=.2;
+let duckUntil=0,duckFrom=0;const DUCK=.45;
+function duck(ms,lead){const n=Date.now();if(n>duckUntil)duckFrom=n+lead;duckUntil=Math.max(duckUntil,n+lead+ms)}
+function duckF(){const n=Date.now();if(n<duckFrom)return 1;if(n<duckUntil)return DUCK+(1-DUCK)*Math.max(0,1-(n-duckFrom)/120);const a=(n-duckUntil)/700;return a>=1?1:DUCK+(1-DUCK)*a}
 function applyVol(){if(!playing)return;const v=musicVol();if(playEl&&Math.abs(playEl.volume-v)>.005)playEl.volume=v;if(bus)bus.gain.value=v}
-function musicVol(){return baseVol()*(Date.now()<duckUntil?DUCK:1)}
+function musicVol(){return baseVol()*duckF()}
 function baseVol(){const st=S&&S.steps[pos.ms];if(!st||!st.fade||!pos.mt)return 1;const o=cfg.musicOpt||DEFCFG.musicOpt;const A=Math.max(0,+(o.fadeAfter??8)),bg=Math.max(0,Math.min(1,(+(o.bg??25))/100));const e=(Date.now()-pos.mt)/1000;if(e<=A)return 1;if(e>=A+FADE_S)return bg;return 1-(1-bg)*(e-A)/FADE_S}
-setInterval(applyVol,100);
+setInterval(applyVol,50);
 /* the finale: once a PING comes during the last music, it keeps pinging until the music stops / blackout */
 let loopT=0;
-function finaleLoop(){const g=S?govCue(pos.i):-1;const on=!!S&&!cfg.audio?.finale&&pos.music&&!pos.black&&g>=0&&g===lastMusicCue()&&S.steps.slice(g+1,pos.i+1).some(st=>st.k==='ping');
+function finaleLoop(){const g=S?govCue(pos.i):-1;const on=false&&pos.music&&!pos.black&&g>=0&&g===lastMusicCue()&&S.steps.slice(g+1,pos.i+1).some(st=>st.k==='ping');
   if(on&&!loopT)loopT=setInterval(()=>ping(1,'loop'+Math.floor(Date.now()/4000)),4000);
   else if(!on&&loopT){clearInterval(loopT);loopT=0}}
 function stopSynth(){if(synth){clearInterval(synth);synth=null}if(bus){try{bus.disconnect()}catch(e){}bus=null}}
@@ -662,7 +664,7 @@ function music(on,key,at){
 function songStart(){return Math.max(0,+cfg.musicOpt?.start||0)}
 function songLen(){const el=media.music;return el&&isFinite(el.duration)?el.duration:0}
 function lastMusicCue(){let L=-1;S.steps.forEach((st,k)=>{if(st.cue==='music')L=k});return L}
-function govCue(x){for(let k=x;k>=0;k--){const st=S.steps[k];if(st.cue==='music')return k;if(st.k==='scene'||st.cue==='stop'||st.cue==='black')return -1}return -1}
+function govCue(x){for(let k=x;k>=0;k--){const st=S.steps[k];if(st.cue==='music'||st.cue==='finale')return k;if(st.k==='scene'||st.cue==='stop'||st.cue==='black')return -1}return -1}
 function resumeAt(x,h){
   const keys=Object.keys(h).map(Number).filter(n=>isFinite(n));
   const L=lastMusicCue(), g=govCue(x);
@@ -718,18 +720,19 @@ function effects(prev,next){
   finaleLoop();
   if(!!next.music!==!!prev.music||restart){if(restart)music(false);music(!!next.music,'m'+next.i+'-'+(next.mt||0),offsetOf(next))}
 }
-function musicAt(i){let m=false;for(let k=0;k<=i&&k<S.steps.length;k++){const c=S.steps[k].cue;if(c==='music')m=true;else if(c==='stop'||c==='black')m=false;if(S.steps[k].k==='scene')m=false}return m}
+function musicAt(i){let m=false;for(let k=0;k<=i&&k<S.steps.length;k++){const c=S.steps[k].cue;if(c==='music'||c==='finale')m=true;else if(c==='stop'||c==='black')m=false;if(S.steps[k].k==='scene')m=false}return m}
 function go(i,o={}){
   if(!S)return;const prev={...pos};const ni=Math.max(0,Math.min(i,S.steps.length-1));const st=S.steps[ni];
   let mus=pos.music, blk=pos.black;
-  if(ni===prev.i+1&&st){if(st.k==='scene')mus=false;if(st.cue==='music')mus=true;if(st.cue==='stop'||st.cue==='black')mus=false;if(st.cue==='black')blk=true}
-  else if(ni!==prev.i){mus=musicAt(ni);blk=st&&st.cue==='black'}
+  if(ni===prev.i+1&&st){if(st.k==='scene')mus=false;if(st.cue==='music'||st.cue==='finale')mus=true;if(st.cue==='stop'||st.cue==='black')mus=false;if(st.blk)blk=true}
+  else if(ni!==prev.i){mus=musicAt(ni);blk=!!(st&&st.blk)}
+  const newSeg=ni===prev.i+1&&!!st&&st.cue==='finale'&&!!prev.music&&mus;   /* Pling-Lucia replaces the song that is playing */
   if('black' in o)blk=o.black;if('music' in o)mus=o.music;
   const h={...(prev.h||{})};let ms=prev.ms??-1, mo=+prev.mo||0, mt=+prev.mt||0;
-  if(prev.music&&!mus){const k=ms>=0?ms:prev.i;h[k]=Math.round(nowOffset()*10)/10}   /* remember where the song stopped */
+  if(prev.music&&(!mus||newSeg)){const k=ms>=0?ms:prev.i;h[k]=Math.round(nowOffset()*10)/10}   /* remember where the song stopped */
   if(o.reset!=null){for(const k in h)if(+k>=o.reset)delete h[k]}                     /* restart / scene restart */
   else if(ni<prev.i){for(const k in h)if(+k>ni)delete h[k]}                          /* stepping back rewinds */
-  if(mus&&!prev.music){ms=ni;mo=Math.round(resumeAt(ni,h)*10)/10;mt=Date.now()}
+  if(mus&&(!prev.music||newSeg)){ms=ni;mo=Math.round(resumeAt(ni,h)*10)/10;mt=Date.now()}
   if(!mus){ms=-1;mo=0;mt=0}
   pos={i:ni,black:blk,music:mus,pg:(pos.pg||0)+(o.ping?1:0),h,ms,mo,mt};
   effects(prev,pos);applyPos();push();
@@ -839,7 +842,7 @@ function audioRow(kind,label){
   const a=draft.audio[kind];
   return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':({ping:'Ingen fil – standard Teams-pling brukes',music:'Ingen fil – en innebygd reservemelodi brukes',finale:'Ingen fil – vanlig sang brukes på slutten',dun:'Ingen fil – ingen lyd'}[kind])}</small></label>`;
 }
-function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;const mo=draft.musicOpt||DEFCFG.musicOpt;$('musicStart').value=mo.start||0;$('musicFade').value=mo.fadeAfter??DEFCFG.musicOpt.fadeAfter;$('musicBg').value=mo.bg??DEFCFG.musicOpt.bg;$('uplPing').innerHTML=audioRow('ping','Lydfil');$('uplMusic').innerHTML=audioRow('music','Lydfil');$('uplFinale').innerHTML=audioRow('finale','Finale-variant (siste musikk i stykket)');$('sndDun').value=draft.sound.dun||'ctrl';$('uplDun').innerHTML=audioRow('dun','Lydfil')}
+function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;const mo=draft.musicOpt||DEFCFG.musicOpt;$('musicStart').value=mo.start||0;$('musicFade').value=mo.fadeAfter??DEFCFG.musicOpt.fadeAfter;$('musicBg').value=mo.bg??DEFCFG.musicOpt.bg;$('uplPing').innerHTML=audioRow('ping','Lydfil');$('uplMusic').innerHTML=audioRow('music','Lydfil');$('uplFinale').innerHTML=audioRow('finale','Pling-Luciasang (regi med «Pling-Lucia … starter»)');$('sndDun').value=draft.sound.dun||'ctrl';$('uplDun').innerHTML=audioRow('dun','Lydfil')}
 function msg(t,c){const m=$('saveMsg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
 function openEdit(on){
   $('editView').hidden=!on;$('view').hidden=on;$('deck').hidden=on||!ctrl;$('editBtn').classList.toggle('on',on);
