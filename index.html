@@ -192,6 +192,16 @@ main{padding-top:28px}
           <select id="sndPing"><option value="ctrl">Bare fortellers PC</option><option value="all">Alle PC-er</option></select>
         </label>
         <div id="uplPing"></div>
+        <label>Pling-volum (%) – når det ikke spiller musikk
+          <input class="in" id="volPing" type="number" min="0" max="1000" step="25" inputmode="numeric">
+        </label>
+        <label>Pling-volum (%) – når musikken spiller
+          <input class="in" id="volPingMusic" type="number" min="0" max="1000" step="25" inputmode="numeric">
+        </label>
+        <label>Musikken under en pling (%)
+          <input class="in" id="volDuck" type="number" min="0" max="100" step="5" inputmode="numeric">
+        </label>
+        <p class="msg">100 % = originalfila. Over 100 % forsterkes plingen (en begrenser hindrer skurring). «Musikken under en pling» er hvor mye sangen dempes mens plingen høres. Plingene som ligger inne i Pling-Luciasangen påvirkes ikke.</p>
       </fieldset>
       <fieldset class="sndbox">
         <legend>Lucia-sang</legend>
@@ -205,6 +215,9 @@ main{padding-top:28px}
         </label>
         <label>Bakgrunn: fullt volum i (sekunder)
           <input class="in" id="musicFade" type="number" min="0" step="1" inputmode="numeric">
+        </label>
+        <label>Musikkvolum (%)
+          <input class="in" id="volMusic" type="number" min="0" max="100" step="5" inputmode="numeric">
         </label>
         <label>Bakgrunnsvolum (%)
           <input class="in" id="musicBg" type="number" min="0" max="100" step="5" inputmode="numeric">
@@ -521,8 +534,8 @@ KAROLINE: ... i cirka fire sekunder.
 
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const APP_VERSION = '2026-12-10e';
-const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl',dun:'ctrl'},audio:{},musicOpt:{start:0,fadeAfter:8,bg:25}};
+const APP_VERSION = '2026-12-11a';
+const DEFCFG = {cast:{},sound:{ping:'all',music:'ctrl',dun:'ctrl'},audio:{},musicOpt:{start:0,fadeAfter:8,bg:25},vol:{ping:300,pingMusic:600,music:100,duck:25}};
 
 let text = ORIGINAL, S = null;
 let cfg = JSON.parse(JSON.stringify(DEFCFG));
@@ -624,25 +637,30 @@ function ping(times=1,key){
   duck((times-1)*700+700,media.ping?400:0);
   const el=media.ping;
   /* through WebAudio the ping can be boosted above 100 %: louder while music plays so it cuts through */
-  if(pingBuf&&el&&el.src===pingBufSrc&&ac&&ac.state==='running'){const g=ac.createGain();g.gain.value=playing?PING_BOOST:1;g.connect(ac.destination);
+  const pv=volOf(playing?'pingMusic':'ping');
+  if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});
+  if(pingBuf&&el&&el.src===pingBufSrc&&ac&&ac.state==='running'){const g=ac.createGain();g.gain.value=pv;g.connect(pingDest());
     for(let k=0;k<times;k++){const src=ac.createBufferSource();src.buffer=pingBuf;src.connect(g);src.start(ac.currentTime+.01+k*.7)}return}
-  if(el){let k=0;const one=()=>{el.currentTime=0;el.play().catch(()=>{});if(++k<times)setTimeout(one,700)};one();return}
+  if(el){el.volume=Math.min(1,pv);let k=0;const one=()=>{el.currentTime=0;el.play().catch(()=>{});if(++k<times)setTimeout(one,700)};one();return}
   const a=ctx();if(!a)return;let t=a.currentTime+.02;
-  for(let k=0;k<times;k++){tone(784,t,.18,.3);tone(1175,t+.09,.45,.3);t+=.7}
+  const tg=Math.min(.9,.3*pv);for(let k=0;k<times;k++){tone(784,t,.18,tg);tone(1175,t+.09,.45,tg);t+=.7}
 }
 const MEL=[[659,1],[659,1],[880,2],[784,1],[740,1],[784,2],[659,1],[587,1],[523,2],[587,1],[659,1],[587,3]];
 function startSynth(){stopSynth();const a=ctx();if(!a)return;bus=a.createGain();bus.connect(a.destination);const B=bus;let t=a.currentTime+.05;const beat=.42;const loop=()=>{for(const[f,b]of MEL){tone(f,t,b*beat*1.6,.16,'triangle',B);t+=b*beat}};loop();synth=setInterval(()=>{if(t-a.currentTime<4)loop()},1000)}
 /* music that "glides into the background": full volume for fadeAfter s, then a 3 s fade down to bg % */
 const FADE_S=3;
-let duckUntil=0,duckFrom=0;const DUCK=.35;
-const PING_BOOST=2.5;let pingBuf=null,pingBufSrc='';
+let duckUntil=0,duckFrom=0;
+function volOf(k){const v=+((cfg.vol||{})[k]);return isFinite(v)&&v>=0?v/100:DEFCFG.vol[k]/100}
+function duckLvl(){return Math.max(0,Math.min(1,volOf('duck')))}
+/* pings go through a limiter so they can be boosted far above 100 % without crackling */
+let pingOut=null;function pingDest(){if(!pingOut){const c=ac.createDynamicsCompressor();c.threshold.value=-3;c.knee.value=0;c.ratio.value=20;c.attack.value=.001;c.release.value=.15;c.connect(ac.destination);pingOut=c}return pingOut}let pingBuf=null,pingBufSrc='';
 async function decodePing(){const el=media.ping;if(!el||!el.src||el.src===pingBufSrc)return;const want=el.src;pingBufSrc=want;
   try{const a=ctx();if(!a)return;const b=await (await fetch(want)).arrayBuffer();const buf=await a.decodeAudioData(b);if(media.ping&&media.ping.src===want)pingBuf=buf}catch(e){pingBuf=null;pingBufSrc=''}}
 setInterval(()=>{if(unlocked&&media.ping&&media.ping.src!==pingBufSrc)decodePing()},1500);
 function duck(ms,lead){const n=Date.now();if(n>duckUntil)duckFrom=n+lead;duckUntil=Math.max(duckUntil,n+lead+ms)}
-function duckF(){const n=Date.now();if(n<duckFrom)return 1;if(n<duckUntil)return DUCK+(1-DUCK)*Math.max(0,1-(n-duckFrom)/120);const a=(n-duckUntil)/700;return a>=1?1:DUCK+(1-DUCK)*a}
+function duckF(){const D=duckLvl(),n=Date.now();if(n<duckFrom)return 1;if(n<duckUntil)return D+(1-D)*Math.max(0,1-(n-duckFrom)/120);const a=(n-duckUntil)/700;return a>=1?1:D+(1-D)*a}
 function applyVol(){if(!playing)return;const v=musicVol();if(playEl&&Math.abs(playEl.volume-v)>.005)playEl.volume=v;if(bus)bus.gain.value=v}
-function musicVol(){return baseVol()*duckF()}
+function musicVol(){return Math.max(0,Math.min(1,volOf('music')))*baseVol()*duckF()}
 function baseVol(){const st=S&&S.steps[pos.ms];if(!st||!st.fade||!pos.mt)return 1;const o=cfg.musicOpt||DEFCFG.musicOpt;const A=Math.max(0,+(o.fadeAfter??8)),bg=Math.max(0,Math.min(1,(+(o.bg??25))/100));const e=(Date.now()-pos.mt)/1000;if(e<=A)return 1;if(e>=A+FADE_S)return bg;return 1-(1-bg)*(e-A)/FADE_S}
 setInterval(applyVol,50);
 /* the finale: once a PING comes during the last music, it keeps pinging until the music stops / blackout */
@@ -783,7 +801,7 @@ function setStatus(){
 
 let lastSaved=0;
 function applyScript(s){if(!s||!s.exists)return;const d=s.data()||{};if(typeof d.t==='number')lastSaved=Math.max(lastSaved,d.t);if(typeof d.text==='string'&&d.text!==text){text=d.text;renderScript()}}
-function applyCfg(s){if(!s||!s.exists)return;const d=s.data()||{};const nc={cast:{...(d.cast||{})},sound:{...DEFCFG.sound,...(d.sound||{})},audio:{...(d.audio||{})},musicOpt:{...DEFCFG.musicOpt,...(d.musicOpt||{})}};if(JSON.stringify(nc)===JSON.stringify(cfg))return;cfg=nc;renderScript();updUnlock();if(playing&&!canPlay('music'))music(false);loadAll()}
+function applyCfg(s){if(!s||!s.exists)return;const d=s.data()||{};const nc={cast:{...(d.cast||{})},sound:{...DEFCFG.sound,...(d.sound||{})},audio:{...(d.audio||{})},musicOpt:{...DEFCFG.musicOpt,...(d.musicOpt||{})},vol:{...DEFCFG.vol,...(d.vol||{})}};if(JSON.stringify(nc)===JSON.stringify(cfg))return;cfg=nc;renderScript();updUnlock();if(playing&&!canPlay('music'))music(false);loadAll()}
 let refreshing=false;
 async function refreshShared(){if(!scriptRef||refreshing)return;refreshing=true;try{const [a,b]=await Promise.all([scriptRef.get(),cfgRef.get()]);applyScript(a);applyCfg(b)}catch(e){}refreshing=false}
 let mayWrite=null, lastNar=0;
@@ -860,7 +878,7 @@ function audioRow(kind,label){
   const a=draft.audio[kind];
   return `<label>${label}<input class="in" type="file" accept="audio/*" data-up="${kind}"><small>${a?'Lastet opp: '+esc(a.name||'lydfil')+' · <a href="#" data-clear="'+kind+'">fjern</a>':({ping:'Ingen fil – standard Teams-pling brukes',music:'Ingen fil – en innebygd reservemelodi brukes',finale:'Ingen fil – vanlig sang brukes på slutten',dun:'Ingen fil – ingen lyd'}[kind])}</small></label>`;
 }
-function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;const mo=draft.musicOpt||DEFCFG.musicOpt;$('musicStart').value=mo.start||0;$('musicFade').value=mo.fadeAfter??DEFCFG.musicOpt.fadeAfter;$('musicBg').value=mo.bg??DEFCFG.musicOpt.bg;$('uplPing').innerHTML=audioRow('ping','Lydfil');$('uplMusic').innerHTML=audioRow('music','Lydfil');$('uplFinale').innerHTML=audioRow('finale','Pling-Luciasang (regi med «Pling-Lucia … starter»)');$('sndDun').value=draft.sound.dun||'ctrl';$('uplDun').innerHTML=audioRow('dun','Lydfil')}
+function renderSnd(){$('sndPing').value=draft.sound.ping;$('sndMusic').value=draft.sound.music;const mo=draft.musicOpt||DEFCFG.musicOpt;$('musicStart').value=mo.start||0;$('musicFade').value=mo.fadeAfter??DEFCFG.musicOpt.fadeAfter;$('musicBg').value=mo.bg??DEFCFG.musicOpt.bg;$('uplPing').innerHTML=audioRow('ping','Lydfil');$('uplMusic').innerHTML=audioRow('music','Lydfil');$('uplFinale').innerHTML=audioRow('finale','Pling-Luciasang (regi med «Pling-Lucia … starter»)');$('sndDun').value=draft.sound.dun||'ctrl';const vo={...DEFCFG.vol,...(draft.vol||{})};$('volPing').value=vo.ping;$('volPingMusic').value=vo.pingMusic;$('volMusic').value=vo.music;$('volDuck').value=vo.duck;$('uplDun').innerHTML=audioRow('dun','Lydfil')}
 function msg(t,c){const m=$('saveMsg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
 function openEdit(on){
   $('editView').hidden=!on;$('view').hidden=on;$('deck').hidden=on||!ctrl;$('editBtn').classList.toggle('on',on);
@@ -891,7 +909,8 @@ $('upl').onchange=async e=>{const kind=e.target.dataset.up,f=e.target.files&&e.t
 $('reset').onclick=()=>{$('src').value=ORIGINAL;castRows();$('saveMsg').textContent='Originalt manus lagt inn. Trykk «Lagre for alle».'};
 $('save').onclick=async()=>{
   const v=$('src').value;const old={...(cfg.audio||{})};
-  const nc={cast:{},sound:{ping:draft.sound.ping==='all'?'all':'ctrl',music:draft.sound.music==='all'?'all':'ctrl',dun:$('sndDun').value==='all'?'all':'ctrl'},audio:draft.audio,musicOpt:{start:Math.max(0,Math.round(+$('musicStart').value||0)),fadeAfter:Math.max(0,Math.round(+$('musicFade').value||0)),bg:Math.max(0,Math.min(100,Math.round(+($('musicBg').value===''?DEFCFG.musicOpt.bg:$('musicBg').value))))}};
+  const nc={cast:{},sound:{ping:draft.sound.ping==='all'?'all':'ctrl',music:draft.sound.music==='all'?'all':'ctrl',dun:$('sndDun').value==='all'?'all':'ctrl'},audio:draft.audio,musicOpt:{start:Math.max(0,Math.round(+$('musicStart').value||0)),fadeAfter:Math.max(0,Math.round(+$('musicFade').value||0)),bg:Math.max(0,Math.min(100,Math.round(+($('musicBg').value===''?DEFCFG.musicOpt.bg:$('musicBg').value))))},vol:{}};
+  for(const[k,id,mx]of[['ping','volPing',1000],['pingMusic','volPingMusic',1000],['music','volMusic',100],['duck','volDuck',100]]){const x=$(id).value;nc.vol[k]=x===''||!isFinite(+x)?DEFCFG.vol[k]:Math.max(0,Math.min(mx,Math.round(+x)))}
   if(!scriptRef){msg('Ikke tilkoblet – kan ikke lagre for alle.','err');return}
   const btn=$('save');btn.disabled=true;msg('Lagrer …');
   try{
